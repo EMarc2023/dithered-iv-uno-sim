@@ -2,7 +2,22 @@
 
 Reads room temperature once per second and shows it in °C and °F on a 16x2 I2C LCD and over serial (9600 baud).
 
-The sensor is a DS18B20, a digital temperature sensor with an internal 12-bit ADC. It digitizes the temperature itself and sends the value to the Uno over 1-Wire. The Uno's own ADC is not used. The thermistor (NTC) path is an optional analog alternative that is simulated only. See "Optional analog path: NTC thermistor" below.
+The sensor in the build is a DS18B20, a digital temperature sensor with an internal 12-bit ADC. See "Two separate sensor paths" below for how it differs from the simulated NTC thermistor option.
+
+## Two separate sensor paths
+This project has two temperature paths. They do not share hardware or firmware.
+
+| | DS18B20 (the build) | NTC thermistor (simulation only) |
+|---|---|---|
+| Status | Wired and run by `src/main.cpp` | Modeled in `test/sim_analog.cpp`. Not built, no firmware |
+| Sensor type | Digital temperature sensor | Analog resistor whose resistance depends on temperature |
+| Where A/D conversion happens | Inside the DS18B20 (12-bit ADC) | In the Uno's 10-bit ADC on A0 |
+| What the Uno receives | A digital temperature value over 1-Wire on D2 | A voltage from a divider on A0 |
+| Uno ADC used | No | Yes |
+| Conversion to °C | Done by the sensor (factory calibrated) | Done by the firmware (beta equation, needs calibration) |
+| Extra parts | 4.7 kΩ pull-up | 10 kΩ fixed resistor |
+
+Both end the same way: the Uno writes °C and °F to the LCD over I2C. The thermistor chain is described in "Optional analog path: NTC thermistor". Everything else in this README about wiring, the LCD and firmware refers to the DS18B20 build, except the analog, dither and coupled simulations, which model the Uno ADC.
 
 ## Result: with vs without dither
 ![ADC transfer characteristic, zoom: no dither gives a staircase, dithered 64-sample average follows the ideal line](test/plots/dither_transfer.svg)
