@@ -8,14 +8,16 @@
 // ---- Supply rail: source Vs -- R -- L -- node(+C with ESR) -- load -------------------------------
 // States: s[0] = inductor current iL (A), s[1] = capacitor voltage vc (V).
 struct Rail {
-  double Vs = 5.0;     // V, source (USB 5 V)
-  double R = 1.0;      // ohm, cable 0.25 + polyfuse 0.75 (same 1 ohm total as sim_supply.cpp)
-  double L = 10e-6;    // H, cable + ferrite/polyfuse leads, assumed
-  double C = 10e-6;    // F, total bulk capacitance at the board
-  double esr = 0.02;   // ohm, capacitor ESR
+  double Vs = 5.0;    // V, source (USB 5 V)
+  double R = 1.0;     // ohm, cable 0.25 + polyfuse 0.75 (same 1 ohm total as sim_supply.cpp)
+  double L = 10e-6;   // H, cable + ferrite/polyfuse leads, assumed
+  double C = 10e-6;   // F, total bulk capacitance at the board
+  double esr = 0.02;  // ohm, capacitor ESR
 };
 // Load: constant-current part Ia plus a conductance G (the 4.7k pull-up when the bus is low).
-struct Load { double Ia = 0, G = 0; };
+struct Load {
+  double Ia = 0, G = 0;
+};
 
 inline double node_v(const Rail &r, const double s[2], const Load &ld) {
   return (s[1] + r.esr * (s[0] - ld.Ia)) / (1.0 + r.esr * ld.G);  // solves v = vc + esr*(iL - Ia - G*v)
@@ -39,7 +41,10 @@ inline void rail_rk4(const Rail &r, double s[2], const Load &ld, double vsrc, do
 
 // ---- Thermal chain: node 0 = die, ... , last node couples to air through R[n-1] ---------------
 // C[i] in J/K, R[i] in K/W between node i and node i+1 (node n = air). Power P (W) heats node 0.
-struct Chain { int n; double C[3], R[3]; };
+struct Chain {
+  int n;
+  double C[3], R[3];
+};
 inline void chain_deriv(const Chain &c, const double T[3], double Tair, double P, double d[3]) {
   for (int i = 0; i < c.n; i++) {
     double to_right = ((i + 1 < c.n ? T[i + 1] : Tair) - T[i]) / c.R[i];
@@ -59,10 +64,18 @@ inline void chain_rk4(const Chain &c, double T[3], double Tair, double P, double
   for (int i = 0; i < c.n; i++) T[i] += dt / 6.0 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
 }
 // Total thermal resistance die -> air, and Elmore time constant sum_i C_i * (resistance from node i to air).
-inline double chain_Rtot(const Chain &c) { double r = 0; for (int i = 0; i < c.n; i++) r += c.R[i]; return r; }
+inline double chain_Rtot(const Chain &c) {
+  double r = 0;
+  for (int i = 0; i < c.n; i++) r += c.R[i];
+  return r;
+}
 inline double chain_elmore(const Chain &c) {
   double tau = 0;
-  for (int i = 0; i < c.n; i++) { double r = 0; for (int j = i; j < c.n; j++) r += c.R[j]; tau += c.C[i] * r; }
+  for (int i = 0; i < c.n; i++) {
+    double r = 0;
+    for (int j = i; j < c.n; j++) r += c.R[j];
+    tau += c.C[i] * r;
+  }
   return tau;
 }
 // Assumed sensor packages (same values in sim_thermal.cpp and sim_coupled.cpp).

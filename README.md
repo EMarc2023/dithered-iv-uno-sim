@@ -286,15 +286,30 @@ Run from the repository root.
 |---|---|
 | `make doctor` | Checks that every required tool is installed. |
 | `make setup` | Runs `uv sync --locked`: creates `.venv` with the exact tool versions in `uv.lock`. Needs network access once. |
-| `make test` | Builds and runs the C++ unit tests (`test/unit/test_temperature.cpp`, `test/unit/test_firmware.cpp`) and the Python tests (`test/unit/test_make_svg.py`). |
-| `make lint` | Runs clang-tidy and cppcheck on `src/` and `test/unit/`, and ruff on `test/`. |
-| `make format-check` | Fails if `src/`, `test/unit/` or the Python files need reformatting. `make format` fixes them. |
+| `make test` | Runs everything below. |
+| `make test-cpp` | Builds and runs every C++ unit test in `test/unit/` (firmware logic, firmware against mocks, and the shared simulation models). |
+| `make test-sims` | Reruns every `test/sim_*.cpp` simulation in a scratch folder and fails if any CSV it writes differs from the committed one in `test/plots/`. About 5 s. |
+| `make test-py` | Runs the Python tests (`test/unit/test_make_svg.py`). |
+| `make lint` | Runs clang-tidy and cppcheck on `src/`, `test/` and `test/unit/`, and ruff on `test/`. |
+| `make format-check` | Fails if any C++ or Python file needs reformatting. `make format` fixes them. |
 
 To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv lock`, and commit `uv.lock`.
 
-- `src/temperature.h` holds the hardware-independent logic (sensor error check, °C to °F, LCD line formatting). `src/main.cpp` calls it. The firmware tests run `main.cpp` unmodified against the mocks in `test/mock/`, with a fake clock.
+- `src/temperature.h` holds the hardware-independent firmware logic (sensor error check, °C to °F, LCD line formatting). `src/main.cpp` calls it. The firmware tests run `main.cpp` unmodified against the mocks in `test/mock/`, with a fake clock.
+- The formulas the simulations share live in headers in `test/`, so each is defined once and unit tested:
+
+| Header | Contents | Used by |
+|---|---|---|
+| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_thermal`, `sim_coupled` |
+| `supply_model.h` | Assumed board currents, source and pull-up values, total rail current | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply` |
+| `models.h` | Series RLC supply rail and thermal RC chain (RK4) | `sim_transient_supply`, `sim_thermal`, `sim_coupled` |
+| `timer_model.h` | AVR timer compare-value search | `sim_timer` |
+| `battery_model.h` | Duty-cycle average current and battery life | `sim_battery` |
+| `sampling_model.h` | Polling vs Timer1-flag sampling on a fake clock | `sim_sampling` |
+
 - The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.
-- The `test/sim_*.cpp` simulations are not yet covered by unit tests or lint.
+- Changing a model or an assumption changes the simulation output, and `make test-sims` then fails until the CSVs in `test/plots/` are regenerated and committed on purpose (see the commands below, then `python3 make_svg.py`).
+- The `main()` of each `sim_*.cpp` (printing and CSV writing) is checked by the CSV comparison only, not by unit tests.
 - GitHub Actions (`.github/workflows/ci.yml`) runs `make test`, `make lint` and `make format-check` on every push to `main` and on pull requests.
 
 ## Commands: what to run to generate or regenerate what
@@ -308,9 +323,9 @@ Run every simulation and plot command from the `test/` folder, not the project r
 | `g++ -std=c++17 -Wall -o sim_analog sim_analog.cpp && ./sim_analog` | `plots/analog.csv` (0.5 C steps) | Also prints the terminal table (10 C steps). |
 | `g++ -std=c++17 -Wall -o sim_supply sim_supply.cpp && ./sim_supply` | `plots/supply.csv` | |
 | `g++ -std=c++17 -Wall -o sim_dither sim_dither.cpp && ./sim_dither` | `plots/dither.csv` | ADC transfer with and without dither. |
-| `g++ -std=c++17 -Wall -o sim_transient_supply sim_transient_supply.cpp && ./sim_transient_supply` | `plots/inrush.csv`, `plots/loadstep.csv`, `plots/loadstep_summary.csv` | Power-up ringing and load step vs capacitor. Needs `models.h`. |
-| `g++ -std=c++17 -Wall -o sim_thermal sim_thermal.cpp && ./sim_thermal` | `plots/thermal.csv` | Bare TO-92 vs probe, step and self-heating. Needs `models.h`. |
-| `g++ -O2 -std=c++17 -Wall -o sim_coupled sim_coupled.cpp && ./sim_coupled` | `plots/coupled.csv` | Rail droop + self-heating + ADC. About 4 s with `-O2` (much slower without). Needs `models.h`. |
+| `g++ -std=c++17 -Wall -o sim_transient_supply sim_transient_supply.cpp && ./sim_transient_supply` | `plots/inrush.csv`, `plots/loadstep.csv`, `plots/loadstep_summary.csv` | Power-up ringing and load step vs capacitor. Needs the shared headers in `test/`. |
+| `g++ -std=c++17 -Wall -o sim_thermal sim_thermal.cpp && ./sim_thermal` | `plots/thermal.csv` | Bare TO-92 vs probe, step and self-heating. Needs the shared headers in `test/`. |
+| `g++ -O2 -std=c++17 -Wall -o sim_coupled sim_coupled.cpp && ./sim_coupled` | `plots/coupled.csv` | Rail droop + self-heating + ADC. About 4 s with `-O2` (much slower without). Needs the shared headers in `test/`. |
 | `g++ -std=c++17 -Wall -o sim_timer sim_timer.cpp && ./sim_timer` | `plots/timer.csv`, `plots/timer_sweep.csv` | Timer1/Timer2 compare-value arithmetic. Pure arithmetic, no `main.cpp`, no mocks. |
 | `g++ -std=c++17 -Wall -o sim_sampling sim_sampling.cpp && ./sim_sampling` | `plots/sampling.csv`, `plots/sampling_hist.csv` | Polling vs Timer1-flag sampling with a fake clock and seeded loop() pass times. No `main.cpp`, no mocks. |
 | `g++ -std=c++17 -Wall -o sim_battery sim_battery.cpp && ./sim_battery` | `plots/battery.csv` | Duty-cycle battery life estimate (assumed currents, 2000 mAh). Pure arithmetic, no `main.cpp`, no mocks. |

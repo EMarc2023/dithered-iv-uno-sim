@@ -8,18 +8,32 @@ CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -Wall -Wextra -Itest/mock
 BUILD    := build
 
-CPP_TESTS  := test_temperature test_firmware
-CPP_FORMAT := src/main.cpp src/temperature.h test/unit/*.cpp test/unit/*.h
+# Unit tests: every test/unit/test_*.cpp is built and run.
+CPP_TEST_SRCS := $(wildcard test/unit/test_*.cpp)
+CPP_TESTS     := $(basename $(notdir $(CPP_TEST_SRCS)))
+
+# Host simulations: test/sim_*.cpp (sim.cpp, the firmware table, is covered by test_firmware).
+SIMS := $(patsubst test/sim_%.cpp,%,$(wildcard test/sim_*.cpp))
+
+# Shared model headers and the firmware sources that tests depend on.
+MODEL_HEADERS := $(filter-out test/mock/%,$(wildcard test/*.h))
+FIRMWARE_SRCS := src/main.cpp src/temperature.h $(wildcard test/mock/*.h)
+
+CPP_FORMAT := $(wildcard src/*.cpp src/*.h test/*.cpp test/*.h test/mock/*.h test/unit/*.cpp test/unit/*.h)
+# clang-tidy needs the Arduino mocks only for files that include src/main.cpp.
+TIDY_MOCK  := src/main.cpp test/sim.cpp test/unit/test_firmware.cpp
+TIDY_PLAIN := $(filter-out $(TIDY_MOCK),$(wildcard test/sim_*.cpp test/unit/test_*.cpp))
 PY_FILES   := test
 
-.PHONY: help setup doctor test test-cpp test-py lint lint-cpp lint-py format format-check clean
+.PHONY: help setup doctor test test-cpp test-sims test-py lint lint-cpp lint-py format format-check clean
 
 help:
 	@echo "make doctor        check that the required tools are installed"
 	@echo "make setup         create .venv with the pinned lint tools (uv sync)"
-	@echo "make test          build and run all unit tests (C++ and Python)"
+	@echo "make test          run C++ unit tests, simulation regression check and Python tests"
+	@echo "make test-sims     rerun every simulation and compare its CSVs with test/plots/"
 	@echo "make lint          run clang-tidy, cppcheck and ruff"
-	@echo "make format        reformat C++ (src, test/unit) and Python with clang-format and ruff"
+	@echo "make format        reformat C++ and Python with clang-format and ruff"
 	@echo "make format-check  fail if any file needs formatting"
 	@echo "make clean         remove build output"
 
@@ -41,15 +55,29 @@ doctor:
 	exit $$missing
 
 # ---- tests -------------------------------------------------------------------------------------------
-test: test-cpp test-py
+test: test-cpp test-sims test-py
 
 test-cpp: $(addprefix $(BUILD)/,$(CPP_TESTS))
 	@set -e; for t in $(CPP_TESTS); do echo "== $$t"; $(BUILD)/$$t; done
 
-# Every test depends on the firmware sources, the mocks and the test framework header.
-$(BUILD)/test_%: test/unit/test_%.cpp test/unit/check.h src/main.cpp src/temperature.h $(wildcard test/mock/*.h)
+# Every unit test depends on the test framework header, the model headers, the firmware and the mocks.
+$(BUILD)/test_%: test/unit/test_%.cpp test/unit/check.h $(MODEL_HEADERS) $(FIRMWARE_SRCS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ $<
+
+# Regression check for the simulations: run each one in a scratch folder and require that the CSVs it writes
+# are byte-identical to the committed ones in test/plots/. A simulation also fails if its own checks fail.
+$(BUILD)/sim_%: test/sim_%.cpp $(MODEL_HEADERS)
+	@mkdir -p $(BUILD)
+	$(CXX) -O2 -std=c++17 -Wall -Wextra -o $@ $<
+
+test-sims: $(addprefix $(BUILD)/sim_,$(SIMS))
+	@echo "== simulations: $(SIMS)"
+	@rm -rf $(BUILD)/simrun && mkdir -p $(BUILD)/simrun/plots
+	@set -e; cd $(BUILD)/simrun; for s in $(SIMS); do ../sim_$$s > /dev/null; done
+	@set -e; for f in $(BUILD)/simrun/plots/*.csv; do \
+		cmp -s $$f test/plots/$$(basename $$f) || { echo "STALE: test/plots/$$(basename $$f) differs from the simulation output"; exit 1; }; \
+	done; echo "all simulation CSVs match test/plots/"
 
 test-py:
 	@echo "== python"
@@ -59,9 +87,10 @@ test-py:
 lint: lint-cpp lint-py
 
 lint-cpp:
-	clang-tidy --quiet src/main.cpp test/unit/test_temperature.cpp test/unit/test_firmware.cpp -- -std=c++17 -Itest/mock
+	clang-tidy --quiet $(TIDY_MOCK) -- -std=c++17 -Itest/mock
+	clang-tidy --quiet $(TIDY_PLAIN) -- -std=c++17
 	cppcheck --enable=warning,style,performance,portability --inline-suppr --std=c++17 -Itest/mock \
-		--suppress='*:test/mock/*' --error-exitcode=1 -q src test/unit
+		--suppress='*:test/mock/*' --suppress=useStlAlgorithm --error-exitcode=1 -q src test/*.cpp test/unit
 
 lint-py:
 	ruff check $(PY_FILES)
