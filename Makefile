@@ -26,8 +26,7 @@ TIDY_MOCK  := src/main.cpp test/simulations/sim.cpp test/unit/test_firmware.cpp
 TIDY_PLAIN := $(filter-out $(TIDY_MOCK),$(wildcard test/simulations/sim_*.cpp test/assembly/*.cpp test/unit/test_*.cpp))
 PY_FILES   := test
 
-ASM_DIR  := test/assembly
-ASM_SRCS := $(ASM_DIR)/ntc_test_stub.S $(ASM_DIR)/ntc_lookup.S
+ASM_DIR := test/assembly
 
 .PHONY: help setup doctor test test-cpp test-sims test-tables test-asm tables test-py lint lint-cpp lint-py format format-check clean
 
@@ -37,7 +36,7 @@ help:
 	@echo "make test          run C++ unit tests, simulation regression check and Python tests"
 	@echo "make test-sims     rerun every simulation and compare its CSVs with test/plots/"
 	@echo "make tables        regenerate the NTC table for the assembly routine"
-	@echo "make test-asm      assemble the AVR routine and run it on simavr against the C++ reference"
+	@echo "make test-asm      assemble the AVR routines and run them on simavr against the C++ references"
 	@echo "make lint          run clang-tidy, cppcheck and ruff"
 	@echo "make format        reformat C++ and Python with clang-format and ruff"
 	@echo "make format-check  fail if any file needs formatting"
@@ -105,19 +104,29 @@ test-tables: $(BUILD)/gen_ntc_table
 		cmp -s $(BUILD)/tables/$$f $(ASM_DIR)/$$f || { echo "STALE: $(ASM_DIR)/$$f differs from the generator output (run make tables)"; exit 1; }; \
 	done; echo "NTC table files are up to date"
 
-# AVR assembly: assemble for the ATmega328P (avr-gcc), then run every ADC code through the routine on simulated
-# hardware (simavr) and compare with the C++ reference. The stub must be linked first so it lands at address 0.
-$(BUILD)/ntc.elf: $(ASM_SRCS) $(ASM_DIR)/ntc_table.inc
+# AVR assembly: assemble for the ATmega328P (avr-gcc), then run the routines on simulated hardware (simavr) and
+# compare with the C++ references. Each test stub must be linked first so it lands at address 0.
+$(BUILD)/ntc.elf: $(ASM_DIR)/ntc_test_stub.S $(ASM_DIR)/ntc_lookup.S $(ASM_DIR)/ntc_table.inc
 	@mkdir -p $(BUILD)
-	avr-gcc -mmcu=atmega328p -nostdlib -I$(ASM_DIR) -o $@ $(ASM_SRCS)
+	avr-gcc -mmcu=atmega328p -nostdlib -I$(ASM_DIR) -o $@ $(ASM_DIR)/ntc_test_stub.S $(ASM_DIR)/ntc_lookup.S
+
+$(BUILD)/adc.elf: $(ASM_DIR)/adc_test_stub.S $(ASM_DIR)/adc_oversample.S
+	@mkdir -p $(BUILD)
+	avr-gcc -mmcu=atmega328p -nostdlib -I$(ASM_DIR) -o $@ $(ASM_DIR)/adc_test_stub.S $(ASM_DIR)/adc_oversample.S
 
 $(BUILD)/ntc_harness: $(ASM_DIR)/ntc_harness.cpp $(ASM_DIR)/ntc_fixed.h $(ASM_DIR)/ntc_table.h
 	@mkdir -p $(BUILD)
 	$(CXX) -std=c++17 -Wall -Wextra -I$(ASM_DIR) -o $@ $< -lsimavr
 
-test-asm: $(BUILD)/ntc.elf $(BUILD)/ntc_harness
-	@echo "== assembly on simavr (ATmega328P)"
+$(BUILD)/adc_harness: $(ASM_DIR)/adc_harness.cpp $(ASM_DIR)/adc_oversample_ref.h test/simulations/analog_models.h
+	@mkdir -p $(BUILD)
+	$(CXX) -std=c++17 -Wall -Wextra -I$(ASM_DIR) -o $@ $< -lsimavr
+
+test-asm: $(BUILD)/ntc.elf $(BUILD)/ntc_harness $(BUILD)/adc.elf $(BUILD)/adc_harness
+	@echo "== assembly on simavr (ATmega328P): ntc_lookup"
 	@$(BUILD)/ntc_harness $(BUILD)/ntc.elf
+	@echo "== assembly on simavr (ATmega328P): adc_oversample64"
+	@$(BUILD)/adc_harness $(BUILD)/adc.elf
 
 test-py:
 	@echo "== python"

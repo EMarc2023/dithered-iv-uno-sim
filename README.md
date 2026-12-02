@@ -309,7 +309,7 @@ Run from the repository root.
 | `make test-cpp` | Builds and runs every C++ unit test in `test/unit/` (firmware logic, firmware against mocks, and the shared simulation models). |
 | `make test-sims` | Reruns every `test/simulations/sim_*.cpp` simulation in a scratch folder and fails if any CSV it writes differs from the committed one in `test/plots/`. About 5 s. |
 | `make test-tables` | Fails if the generated NTC table files in `test/assembly/` differ from what the generator writes now. `make tables` regenerates them. |
-| `make test-asm` | Assembles the AVR routine in `test/assembly/`, runs every ADC code on a simulated ATmega328P (simavr) and requires the same result as the C++ reference. |
+| `make test-asm` | Assembles the AVR routines in `test/assembly/` and runs them on a simulated ATmega328P (simavr): the NTC lookup for every ADC code, and the 64-sample dithered ADC reading on a 401-point sweep. Each must match its C++ reference exactly, and the dither results must agree with this README. |
 | `make test-py` | Runs the Python tests (`test/unit/test_make_svg.py`). |
 | `make lint` | Runs clang-tidy and cppcheck on `src/`, `test/simulations/`, `test/assembly/` and `test/unit/`, and ruff on `test/`. |
 | `make format-check` | Fails if any C++ or Python file needs reformatting. `make format` fixes them. |
@@ -328,7 +328,7 @@ To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv 
 | `battery_model.h` | Duty-cycle average current and battery life | `sim_battery` |
 | `sampling_model.h` | Polling vs Timer1-flag sampling on a fake clock | `sim_sampling` |
 
-- `test/assembly/` holds AVR assembly programs that run on simavr and are checked against the C++ models. The first is an integer NTC lookup, which matches its C++ reference for all 1024 ADC codes and stays within 0.07 °C of the floating point model between -10 and 50 °C. See [test/assembly/README.md](test/assembly/README.md).
+- `test/assembly/` holds AVR assembly programs that run on simavr and are checked against the C++ models: an integer NTC lookup (exact match with its C++ reference for all 1024 ADC codes, within 0.07 °C of the floating point model between -10 and 50 °C) and a 64-sample ADC reading with LFSR dither. See [test/assembly/README.md](test/assembly/README.md).
 - The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.
 - Changing a model or an assumption changes the simulation output, and `make test-sims` then fails until the CSVs in `test/plots/` are regenerated and committed on purpose (see the commands below, then `make_svg.py`).
 - The `main()` of each `sim_*.cpp` (printing and CSV writing) is checked by the CSV comparison only, not by unit tests.
@@ -491,6 +491,7 @@ Dither signal as simulated:
 - Why it works: without dither, a steady input produces the same code every time, so averaging 64 samples gives the same staircase and the quantization error (up to 0.5 LSB) stays. Dither makes the code toggle between neighbouring values in proportion to where the input sits between steps, so the average tracks the input with sub-LSB resolution. TPDF dither also makes the error power independent of the input level.
 - Result (zoom sweep): RMS error 0.2886 LSB without dither (single or averaged) and 0.0598 LSB with dither averaged. Max error 0.5000 vs 0.2062 LSB.
 - Trade-offs: see "Pros and cons of the dither settings used here" above.
+- Assembly check: the dither was also written as an AVR assembly program (an LFSR driving the Timer0 PWM duty) and run on a simulated ATmega328P in simavr. Over the same 8 LSB sweep it gave 0.2886 LSB rms without dither and 0.0651 LSB rms (max 0.238) with it, against 0.0598 (max 0.206) for the C++ model above. Both dithered values are within random variation of the theoretical 0.0625. The dither it produces has 0.408 LSB rms and a triangular shape. One reading takes 6.75 ms of simulated time without dither and 7.27 ms with it. The analog dither path itself is still only modeled. See [test/assembly/README.md](test/assembly/README.md).
 - Modeled, not measured: the dither source and ADC are simulated. In hardware you could drive a PWM pin (or a noise source) through an RC low-pass filter and sum it into the sensor node through a resistor. A PWM-plus-RC source is not truly random and its amplitude would need to be set and checked on the bench.
 
 ## Build and upload
