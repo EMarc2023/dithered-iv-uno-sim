@@ -4,6 +4,8 @@ Reads room temperature once per second and shows it in °C and °F on a 16x2 I2C
 
 The sensor in the build is a DS18B20, a digital temperature sensor with an internal 12-bit ADC. See "Two separate sensor paths" below for how it differs from the simulated NTC thermistor option.
 
+The Uno's microcontroller is an ATmega328P, an 8-bit AVR chip. Its pins, memories, registers, clock and how to program it in assembly are in "The microcontroller: ATmega328P" below.
+
 ## Two separate sensor paths
 This project has two temperature paths. They do not share hardware or firmware.
 
@@ -90,54 +92,60 @@ DS18B20 (TO-92) pinout, viewed from the flat face with the pins pointing down. L
     (1) (2) (3)
 ```
 
-Connections:
+Connections. D2, A4 and A5 are the Uno's names for pins PD2, PC4 and PC5 of the ATmega328P (see "The microcontroller: ATmega328P"):
 
 ```
-   Arduino Uno                         DS18B20
- +-------------+                    +-----------+
- |          5V |---+----------------| 3 VDD     |
- |             |   |                |           |
- |          D2 |---|----+-----------| 2 DATA    |
- |             |   |    |           |           |
- |         GND |---|----|-----+-----| 1 GND     |
- |             |   |    |     |     +-----------+
- |             |   +-[4.7k]-+ |
- |             |        (pull-up between 5V and D2)
- |             |
- |          A4 |------------------- LCD SDA
- |          A5 |------------------- LCD SCL
- |          5V |------------------- LCD VCC
- |         GND |------------------- LCD GND
- +-------------+
+   Arduino Uno (ATmega328P)                      DS18B20 (TO-92)
+ +----------------------------+                 +-----------------+
+ |                         5V |---+-------------| pin 3  VDD      |
+ |                            |   |             |                 |
+ | D2 = PD2 (port D, bit 2)   |---|--------+----| pin 2  DATA     |
+ |                            |   |        |    |                 |
+ |                        GND |---|--------|----| pin 1  GND      |
+ |                            |   +-[4.7k]-+    +-----------------+
+ |                            |   (pull-up from 5V to D2/DATA)
+ |                            |
+ |                            |
+ | A4 = PC4 (SDA)             |--------------------- LCD SDA
+ | A5 = PC5 (SCL)             |--------------------- LCD SCL
+ |                         5V |--------------------- LCD VCC
+ |                        GND |--------------------- LCD GND
+ +----------------------------+
 ```
 
-Circuit schematic:
+Circuit schematic, with the ATmega328P pins (DIP-28 pin numbers):
 
 ```
- 5V o---+-------------+---------------+------------o LCD VCC
-        |             |               |
-        |          [ 4.7k ]        DS18B20 pin 3 (VDD)
-        |             |
-        |             +-------------- DS18B20 pin 2 (DATA) --- D2
-        |
- GND o--+-------------+---------------+------------o LCD GND
-                      |
-               DS18B20 pin 1 (GND)
+                                      5V o---+----------------------+-----------o LCD VCC
+                                             |                      |
+                                          [ 4.7k ]            DS18B20 pin 3 (VDD)
+                                             |
+        ATmega328P (DIP-28 pin numbers)      |
+      +------------------------------+       |
+ 5V o-| 7 VCC,  20 AVCC              |       |
+      |                              |       |
+      |  4 PD2  (D2)                 |-------+----- DS18B20 pin 2 (DATA)
+      |  27 PC4 (A4, SDA)            |------------------------------------o LCD SDA
+      |  28 PC5 (A5, SCL)            |------------------------------------o LCD SCL
+      |                              |
+GND o-| 8 GND,  22 GND               |
+      +------------------------------+
 
- A4 o----------------------------------------------o LCD SDA
- A5 o----------------------------------------------o LCD SCL
+ GND o-----------------------------------+--------o LCD GND
+                                          |
+                                   DS18B20 pin 1 (GND)
 ```
 
 LCD wiring at a glance:
 
 ```
- I2C backpack        Uno
- +---------+      +-------+
- | GND     |------| GND   |
- | VCC     |------| 5V    |
- | SDA     |------| A4    |
- | SCL     |------| A5    |
- +---------+      +-------+
+ I2C backpack        Uno (ATmega328P)
+ +---------+      +------------------+
+ | GND     |------| GND              |
+ | VCC     |------| 5V               |
+ | SDA     |------| A4 = PC4 (SDA)   |
+ | SCL     |------| A5 = PC5 (SCL)   |
+ +---------+      +------------------+
 ```
 
 Block diagram: power, analog and digital parts. `[A]` marks an analog part, `[D]` a digital part.
@@ -159,13 +167,13 @@ Block diagram: power, analog and digital parts. `[A]` marks an analog part, `[D]
  |        +==> 5 V rail ==========================+=========+   |
  |                                                |         |   |
  |  +-------------------------------------------+ |         |   |
- |  | ATmega328P                                | |         |   |
- |  |  [A->D] 10-bit ADC (A0-A5)                | |         |   |
- |  |         unused in this build              | |         |   |
- |  |  [D]    no DAC (PWM only: analogWrite,    | |         |   |
- |  |         8-bit, pins 3,5,6,9,10,11)        | |         |   |
- |  |  [D]    1-Wire on D2 ---------------------|-|--+      |   |
- |  |  [D]    I2C on A4 (SDA) / A5 (SCL) -------|-|--|--+   |   |
+ |  | ATmega328P: 8-bit AVR core, 16 MHz clock  | |         |   |
+ |  |  [D]    CPU r0-r31 (8 bit), PC (14 bit)   | |         |   |
+ |  |  [D]    Timer0: millis(); USART0: Serial  | |         |   |
+ |  |  [A->D] 10-bit ADC (ADC0-5): unused here  | |         |   |
+ |  |  [D]    no DAC (8-bit PWM only)           | |         |   |
+ |  |  [D]    1-Wire on D2 = PD2 ---------------|-|--+      |   |
+ |  |  [D]    I2C: A4 = PC4 SDA, A5 = PC5 SCL --|-|--|--+   |   |
  |  +-------------------------------------------+ |  |  |   |   |
  +------------------------------------------------|--|--|---|---+
                                                   |  |  |   |
@@ -195,6 +203,261 @@ Block diagram: power, analog and digital parts. `[A]` marks an analog part, `[D]
 ```
 
 Reading the figure: the only analog-to-digital conversion in this build happens inside the DS18B20. Only digital signals (1-Wire, I2C) leave it. The Uno's ADC is idle, and nothing in the system is a DAC.
+
+## The microcontroller: ATmega328P
+
+The Arduino Uno's brain is an ATmega328P, an 8-bit AVR microcontroller. The firmware in `src/main.cpp` runs on it, and every pin, timer and serial port in this project belongs to it. This section covers what is on the chip, where the project's pins go, the register names and widths, the clock, and how to program the chip in assembly.
+
+### Key facts
+
+| | ATmega328P on the Uno |
+|---|---|
+| Core | 8-bit AVR RISC CPU. Harvard architecture (program and data are separate memories). 131 instructions, most take 1 clock cycle |
+| Clock | 16 MHz on the Uno (the chip allows up to 20 MHz), so one clock cycle is 62.5 ns |
+| Program memory | 32 KB flash, 16K words of 16 bits. The Uno's bootloader takes the top 0.5 KB |
+| Data memory | 2 KB SRAM and 1 KB EEPROM |
+| Registers | 32 general registers r0-r31 (8 bit each), 64 I/O registers and 160 extended I/O registers (8 bit each) |
+| I/O pins | 23 in the 28-pin package: port B (8 pins), port C (7 pins), port D (8 pins) |
+| Timers | Timer0 (8 bit), Timer1 (16 bit), Timer2 (8 bit), with six PWM outputs |
+| ADC | 10 bit, 6 channels (A0-A5) in the 28-pin DIP. The 32-pin package of the SMD Uno has 8 |
+| Serial | USART0, SPI, TWI (I2C) |
+
+### Pins used in this build
+The Arduino names (D2, A4, ...) are labels for pins of the ATmega328P. The pin numbers below are for the 28-pin DIP package.
+
+```
+                 ATmega328P, 28-pin DIP, top view
+                        +----\/----+
+    (RESET)       PC6  1|          |28  PC5  (ADC5, SCL)   A5 *
+  * (RXD)  D0     PD0  2|          |27  PC4  (ADC4, SDA)   A4 *
+  * (TXD)  D1     PD1  3|          |26  PC3  (ADC3)        A3
+  * (INT0) D2     PD2  4|          |25  PC2  (ADC2)        A2
+    (OC2B) D3     PD3  5|          |24  PC1  (ADC1)        A1
+    (XCK)  D4     PD4  6|          |23  PC0  (ADC0)        A0
+  *               VCC  7|          |22  GND  *
+  *               GND  8|          |21  AREF
+    (XTAL1)       PB6  9|          |20  AVCC *
+    (XTAL2)       PB7 10|          |19  PB5  (SCK)         D13
+    (OC0B) D5     PD5 11|          |18  PB4  (MISO)        D12
+    (OC0A) D6     PD6 12|          |17  PB3  (MOSI, OC2A)  D11
+           D7     PD7 13|          |16  PB2  (SS, OC1B)    D10
+           D8     PB0 14|          |15  PB1  (OC1A)        D9
+                        +----------+
+ * = used in this build (Serial, 1-Wire, I2C, power)
+```
+
+| Uno pin | Port bit | DIP-28 pin | Used for |
+|---|---|---|---|
+| D0, D1 | PD0, PD1 | 2, 3 | USART0 RXD and TXD: `Serial` at 9600 baud, to the USB chip |
+| D2 | PD2 | 4 | DS18B20 1-Wire data (the OneWire library drives the pin directly) |
+| A4, A5 | PC4, PC5 | 27, 28 | TWI SDA and SCL to the LCD backpack |
+| 5V, GND | VCC, AVCC, GND | 7, 20, 8, 22 | power |
+| D13 | PB5 | 19 | on-board LED (the assembly example `blink.S` uses it) |
+| A0 | PC0 | 23 | ADC0, the NTC divider of the optional analog path (not fitted) |
+| D6 | PD6 | 12 | OC0A, Timer0 PWM output: the dither source of `adc_oversample.S` (not built) |
+
+Timer0 also runs in this build: the Arduino core uses its overflow interrupt to keep `millis()`.
+
+### Layout: CPU, memories and peripherals
+
+```
+ ATmega328P: 8-bit AVR core, Harvard architecture (separate program and data memory)
+
+   PROGRAM MEMORY            CPU CORE                           DATA MEMORY
+ +---------------------+     +------------------------------+     +--------------------------+
+ | Flash  32 KB        |     | r0 ... r31   32 x 8 bit      |     | SRAM  2 KB               |
+ | 16K words x 16 bit  |     |  X = r27:r26                 |     | 0x0100 - 0x08FF          |
+ | byte addresses      |     |  Y = r29:r28   16 bit        |     | stack starts at RAMEND   |
+ | 0x0000 - 0x7FFF     |     |  Z = r31:r30   each          |     | = 0x08FF, grows down     |
+ |                     | --> |                              | <-> |                          |
+ | Interrupt vectors:  |     | SREG   8 bit                 |     | Registers and I/O share  |
+ | 26 x 4 bytes,       |     |  bits 7..0: I T H S V N Z C  |     | this address space:      |
+ | 0x0000 - 0x0067     |     | SP    16 bit pair SPH:SPL    |     |  0x0000-0x001F r0-r31    |
+ |                     |     |  (12 bits used)              |     |  0x0020-0x005F 64 I/O    |
+ | PC  14 bit          |     |                              |     |  0x0060-0x00FF 160 more  |
+ | (counts 16K words)  |     | ALU 8 bit; MUL 8x8 -> 16 bit |     | EEPROM 1 KB: separate    |
+ |                     |     |                              |     | (0x000 - 0x3FF)          |
+ |                     |     |                              |     |                          |
+ +---------------------+     +------------------------------+     +--------------------------+
+                                  |
+ I/O bus: GPIO ports B C D, Timer0, Timer1, Timer2, ADC, TWI, USART0, SPI, watchdog, ...
+```
+
+Data address space and memories:
+
+| Space | Range | Size | How it is reached |
+|---|---|---|---|
+| Flash (program) | 0x0000-0x7FFF (byte addresses) | 32 KB = 16K words | executed through the program counter; constants are read with `lpm` |
+| General registers | data 0x0000-0x001F | 32 x 8 bit | r0-r31, named in instructions |
+| I/O registers | data 0x0020-0x005F | 64 x 8 bit | `in` and `out` use the I/O address 0x00-0x3F (data address minus 0x20), `sbi` and `cbi` only reach I/O addresses 0x00-0x1F; `lds` and `sts` use the data address |
+| Extended I/O registers | data 0x0060-0x00FF | 160 x 8 bit | `lds`, `sts` only |
+| SRAM | data 0x0100-0x08FF | 2048 x 8 bit | `lds`, `sts`, `ld`, `st` through X, Y, Z, and `push`, `pop` for the stack |
+| EEPROM | 0x000-0x3FF | 1024 x 8 bit | separate address space, through the EEAR, EEDR and EECR registers |
+
+Peripherals and their sizes:
+
+| Peripheral | Size and channels | Used in this build |
+|---|---|---|
+| GPIO ports B, C, D | three 8-bit ports (PORTx, DDRx, PINx), 23 pins | PD2 for the DS18B20 |
+| Timer0 | 8-bit counter, 2 compare registers | `millis()` |
+| Timer1 | 16-bit counter, 2 compare registers, 1 capture register | free (the assembly tick example uses it) |
+| Timer2 | 8-bit counter, 2 compare registers | free |
+| ADC | 10-bit result, 6 channels | not used (DS18B20 digitizes itself) |
+| TWI (I2C) | 8-bit data register, bit rate register | LCD |
+| USART0 | 8-bit data register, 12-bit baud rate register | `Serial` |
+| SPI | 8-bit data register | free |
+
+### Registers
+Names follow `<avr/io.h>` from avr-libc (`avr-gcc -mmcu=atmega328p`). **Data address** is what `lds` and `sts` use. **I/O address** is what `in`, `out`, `sbi` and `cbi` use, and exists only for registers up to data address 0x5F (data address = I/O address + 0x20; `sbi` and `cbi` reach only I/O addresses up to 0x1F). The bit columns are listed from bit 7 down to bit 0, and `-` is an unused bit. A register of more than 8 bits is a low byte and a high byte at consecutive addresses. `make test-py` checks every address and bit position in these tables against the avr-gcc header.
+
+The CPU also has registers that are not in the address space: the 14-bit program counter PC, and r0-r31 (8 bit each, with X = r27:r26, Y = r29:r28, Z = r31:r30 as 16-bit pointers).
+
+**CPU and sleep**
+
+| Register | Data address | I/O address | Width | Bits 7 to 0 | Purpose |
+|---|---|---|---|---|---|
+| `SREG` | 0x5F | 0x3F | 8 | I T H S V N Z C |  |
+| `SPL` | 0x5D | 0x3D | 8 | all 8 bits | stack pointer, low byte (SP is the 16-bit pair SPH:SPL) |
+| `SPH` | 0x5E | 0x3E | 8 | all 8 bits | stack pointer, high byte: RAMEND = 0x08FF needs 12 bits, so only its low 4 bits are used |
+| `SMCR` | 0x53 | 0x33 | 8 | - - - - SM2 SM1 SM0 SE | sleep mode and sleep enable |
+
+**GPIO (ports B, C, D; each register is 8 bits, bit n is pin Pxn)**
+
+| Register | Data address | I/O address | Width | Bits 7 to 0 | Purpose |
+|---|---|---|---|---|---|
+| `PORTB` | 0x25 | 0x05 | 8 | all 8 bits | output value, or pull-up when input |
+| `DDRB` | 0x24 | 0x04 | 8 | all 8 bits | 1 = output |
+| `PINB` | 0x23 | 0x03 | 8 | all 8 bits | read: pin level. write 1: toggles PORTB bit |
+| `PORTC` | 0x28 | 0x08 | 8 | all 8 bits | 7 pins: PC0-PC5 are A0-A5, PC6 is RESET |
+| `DDRC` | 0x27 | 0x07 | 8 | all 8 bits | 7 pins |
+| `PINC` | 0x26 | 0x06 | 8 | all 8 bits | 7 pins |
+| `PORTD` | 0x2B | 0x0B | 8 | all 8 bits | PD0 and PD1 are the serial lines |
+| `DDRD` | 0x2A | 0x0A | 8 | all 8 bits |  |
+| `PIND` | 0x29 | 0x09 | 8 | all 8 bits |  |
+
+**Timer0 (8 bit counter)**
+
+| Register | Data address | I/O address | Width | Bits 7 to 0 | Purpose |
+|---|---|---|---|---|---|
+| `TCCR0A` | 0x44 | 0x24 | 8 | COM0A1 COM0A0 COM0B1 COM0B0 - - WGM01 WGM00 | output compare mode, waveform mode |
+| `TCCR0B` | 0x45 | 0x25 | 8 | FOC0A FOC0B - - WGM02 CS02 CS01 CS00 | clock select (prescaler) |
+| `TCNT0` | 0x46 | 0x26 | 8 | all 8 bits | the counter, 8 bit |
+| `OCR0A` | 0x47 | 0x27 | 8 | all 8 bits | compare value A, 8 bit |
+| `OCR0B` | 0x48 | 0x28 | 8 | all 8 bits | compare value B, 8 bit |
+| `TIMSK0` | 0x6E | - | 8 | - - - - - OCIE0B OCIE0A TOIE0 | interrupt enables |
+| `TIFR0` | 0x35 | 0x15 | 8 | - - - - - OCF0B OCF0A TOV0 | interrupt flags |
+
+**Timer1 (16 bit counter; a 16-bit register is a low byte and a high byte, here at consecutive addresses)**
+
+| Register | Data address | I/O address | Width | Bits 7 to 0 | Purpose |
+|---|---|---|---|---|---|
+| `TCCR1A` | 0x80 | - | 8 | COM1A1 COM1A0 COM1B1 COM1B0 - - WGM11 WGM10 | output compare mode, waveform mode |
+| `TCCR1B` | 0x81 | - | 8 | ICNC1 ICES1 - WGM13 WGM12 CS12 CS11 CS10 | waveform mode, clock select |
+| `TCNT1` | 0x84-0x85 | - | 16 |  | the counter, 16 bit (TCNT1L, TCNT1H) |
+| `ICR1` | 0x86-0x87 | - | 16 |  | input capture, 16 bit |
+| `OCR1A` | 0x88-0x89 | - | 16 |  | compare value A, 16 bit (OCR1AL, OCR1AH) |
+| `OCR1B` | 0x8A-0x8B | - | 16 |  | compare value B, 16 bit |
+| `TIMSK1` | 0x6F | - | 8 | - - ICIE1 - - OCIE1B OCIE1A TOIE1 | interrupt enables |
+| `TIFR1` | 0x36 | 0x16 | 8 | - - ICF1 - - OCF1B OCF1A TOV1 | interrupt flags |
+
+**ADC (10 bit)**
+
+| Register | Data address | I/O address | Width | Bits 7 to 0 | Purpose |
+|---|---|---|---|---|---|
+| `ADMUX` | 0x7C | - | 8 | REFS1 REFS0 ADLAR - MUX3 MUX2 MUX1 MUX0 | reference, result alignment, channel |
+| `ADCSRA` | 0x7A | - | 8 | ADEN ADSC ADATE ADIF ADIE ADPS2 ADPS1 ADPS0 | enable, start, flag, clock prescaler |
+| `ADCSRB` | 0x7B | - | 8 | - ACME - - - ADTS2 ADTS1 ADTS0 | auto-trigger source |
+| `ADC` | 0x78-0x79 | - | 16 |  | result, 10 bit: ADCL then ADCH (read ADCL first) |
+| `DIDR0` | 0x7E | - | 8 | - - ADC5D ADC4D ADC3D ADC2D ADC1D ADC0D | digital input disable |
+
+**TWI / I2C (what the LCD uses)**
+
+| Register | Data address | I/O address | Width | Bits 7 to 0 | Purpose |
+|---|---|---|---|---|---|
+| `TWBR` | 0xB8 | - | 8 | all 8 bits | bit rate, 8 bit |
+| `TWSR` | 0xB9 | - | 8 | TWS7 TWS6 TWS5 TWS4 TWS3 - TWPS1 TWPS0 | status, prescaler |
+| `TWDR` | 0xBB | - | 8 | all 8 bits | data, 8 bit |
+| `TWCR` | 0xBC | - | 8 | TWINT TWEA TWSTA TWSTO TWWC TWEN - TWIE | control |
+
+**USART0 (what Serial uses)**
+
+| Register | Data address | I/O address | Width | Bits 7 to 0 | Purpose |
+|---|---|---|---|---|---|
+| `UCSR0A` | 0xC0 | - | 8 | RXC0 TXC0 UDRE0 FE0 DOR0 UPE0 U2X0 MPCM0 | status |
+| `UCSR0B` | 0xC1 | - | 8 | RXCIE0 TXCIE0 UDRIE0 RXEN0 TXEN0 UCSZ02 RXB80 TXB80 | control |
+| `UCSR0C` | 0xC2 | - | 8 | UMSEL01 UMSEL00 UPM01 UPM00 USBS0 UCSZ01 UCSZ00 UCPOL0 | frame format |
+| `UBRR0` | 0xC4-0xC5 | - | 16 |  | baud rate, 12 bit (UBRR0L, UBRR0H bits 3..0) |
+| `UDR0` | 0xC6 | - | 8 | all 8 bits | data, 8 bit |
+
+Access rules worth knowing: for a 16-bit timer register write the high byte first, then the low byte; read the low byte first, then the high byte. For the ADC read `ADCL` first, then `ADCH`. On the chip, writing a 1 to a `PINx` bit toggles the matching `PORTx` bit.
+
+### Clock and clock cycles
+The Uno clocks the ATmega328P at 16 MHz from a ceramic resonator, so one clock cycle lasts 1 / 16 MHz = 62.5 ns and 1 ms is 16,000 cycles. A ceramic resonator is typically accurate to only about ±0.5 % (5000 ppm), against tens of ppm for a crystal, so the simulations here, which assume exactly 16 MHz, count ideal cycles and a real board's clock will be a little off. Every time in this project is counted in cycles of that clock.
+
+- **The CPU:** the AVR fetches the next instruction while it executes the current one, so simple instructions finish in 1 cycle. Memory access, multiplies, branches that are taken, and calls take 2 to 4. The table below lists the instructions used in this project's assembly. The counts agree with the datasheet's instruction set summary, and `make test-asm` runs each instruction on the simulated chip and fails if simavr charges a different count.
+- **Peripheral clocks are divided from the CPU clock:** a timer counts CPU cycles divided by its prescaler. Timer1 with prescaler 1024 and `OCR1A` = 15624 counts 1024 x 15625 = 16,000,000 cycles per period, which is exactly 1 s. The ADC clock is the CPU clock divided by 128, so 125 kHz, and one conversion takes 13 ADC clocks = 1664 CPU cycles = 104 µs.
+- **Interrupts:** the datasheet gives 4 cycles to start an interrupt and 4 for `reti`. In the simulation, with the CPU busy in a loop, the time between two Timer1 interrupts varied by 2 cycles around 16,000,000 and did not drift.
+- **Working example:** `test/assembly/blink.S` toggles PB5 with nothing but counted loops. Its toggle period is 128 x 62500 + 132 = 8,000,132 cycles = 500.008 ms, worked out by hand in the file and confirmed on the simulator.
+- **Measured on the simulator in this project:** the NTC lookup takes 66 cycles (4.1 µs). A 64-sample ADC reading takes 107,928 cycles (6.75 ms), or 116,308 cycles (7.27 ms) with the LFSR dither.
+
+| Cycles | Instructions |
+|---|---|
+| 1 | `nop`, `ldi`, `mov`, `movw`, `add`, `eor`, `inc`, `lsr`, `swap`, `cpi`, `in`, `out`, `cli`, `sei`; `brne` not taken; `sbrc` that does not skip |
+| 2 | `adiw`, `sbiw`, `mul`, `lds`, `sts`, `ld Rd, X`, `st X, Rr`, `push`, `pop`, `sbi`, `cbi`, `rjmp`; `brne` taken; `sbrc` that skips a one-word instruction |
+| 3 | `lpm Rd, Z`, `jmp`, `rcall`; `sbrc` that skips a two-word instruction |
+| 4 | `call`, `ret`, `reti` |
+
+### Programming it in assembly
+The ATmega328P is programmed in AVR assembly with the GNU toolchain: `avr-gcc` assembles and links, `avr-objdump` disassembles, and `simavr` runs the result on a simulated chip. Install them with `sudo apt install gcc-avr binutils-avr avr-libc simavr libsimavr-dev` (`make doctor` checks them). Write the source in a file ending in capital `.S`, so that `avr-gcc` runs the C preprocessor first. That gives you `#include <avr/io.h>`, which defines the register names above.
+
+A complete program, `test/assembly/blink.S` (22 bytes of flash), reduced to its working lines:
+
+```
+#define __SFR_OFFSET 0              /* register names become I/O addresses, as in/out/sbi need */
+#include <avr/io.h>
+
+        .section .text
+start:                              ; flash address 0: the CPU starts here after reset
+        sbi     DDRB, DDB5          ; PB5 (pin D13, the LED) is an output
+loop:
+        ldi     r16, 0x20           ; bit 5
+        out     PINB, r16           ; writing 1 to a PINx bit toggles that pin
+        ldi     r22, 32             ; outer counter
+.Louter:
+        ldi     r24, lo8(62500)     ; 16-bit inner counter in r25:r24
+        ldi     r25, hi8(62500)
+.Linner:
+        sbiw    r24, 1              ; count down
+        brne    .Linner
+        dec     r22
+        brne    .Louter
+        rjmp    loop
+```
+
+What to run, and for what (from the repository root):
+
+| Command | What it does |
+|---|---|
+| `avr-gcc -mmcu=atmega328p -nostdlib -Itest/assembly -o blink.elf test/assembly/blink.S` | Assemble and link for the ATmega328P. `-mmcu` selects the chip (register names, memory sizes, instruction set). `-nostdlib` leaves out the C startup code, so your program starts at address 0 and you write the interrupt vector table yourself if you use interrupts. `-I` is where `#include` looks for files |
+| `avr-size blink.elf` | Flash and RAM used |
+| `avr-objdump -d blink.elf` | Disassemble: shows the addresses and opcodes the assembler produced |
+| `avr-nm -n blink.elf` | Symbols (labels and variables) in address order |
+| `simavr -m atmega328p -f 16000000 blink.elf` | Run on the simulated chip at 16 MHz in real time, stop with Ctrl-C. Add `-g` to wait for a debugger (gdb) connection |
+| `make test-asm` | Assemble every program in `test/assembly/`, run each on the simulator and check it against its C++ reference. See [test/assembly/README.md](test/assembly/README.md) |
+| `avr-objcopy -O ihex -R .eeprom blink.elf blink.hex` | Make the Intel hex image that a programmer uploads |
+| `avrdude -p m328p -c arduino -P /dev/ttyACM0 -b 115200 -U flash:w:blink.hex:i` | Upload to a real Uno through its bootloader (`sudo apt install avrdude`). **Not run in this project: there was no board.** The port name depends on your system |
+
+Conventions used in this project's assembly:
+- **Registers and arguments:** the `avr-gcc` calling convention, so a routine can be called from C. Arguments go in r25:r24 (then r23:r22, ...), the 16-bit result comes back in r25:r24, r18-r27, r30, r31 and r0 may be changed, r2-r17 and r28-r29 must be preserved, and r1 must be zero on return. A `mul` leaves a result in r1:r0, so clear r1 afterwards with `clr r1`.
+- **Constants:** `lo8(x)` and `hi8(x)` give the low and high byte of a constant. `.equ` names a number. Labels that start with `.L` stay local to the file.
+- **Memory:** `.section .text` is code in flash, `.section .bss` with `.skip n` reserves n bytes of SRAM starting at 0x0100, and a table in flash is read with `lpm`.
+- **Interrupts:** a program that uses them needs a vector table of 26 four-byte `jmp` instructions at address 0, in a `.section .vectors`. The Timer1 compare A vector is number 11, at byte address 0x2C. `test/assembly/timer_tick.S` shows a full table.
+
+Two warnings:
+- The programs in `test/assembly/` are built to be run and checked on the simulator. They assume things the real build does not have (for example the analog dither network in `adc_oversample.S`), and their test stubs are not meant for a board.
+- Uploading with `avrdude` replaces the sketch on the Uno. To get the temperature firmware back, run `pio run -t upload` again.
+
+To read the assembly the compiler made for the Arduino firmware, build it with `pio run` and run `avr-objdump -d .pio/build/uno/firmware.elf` (not run in this project: PlatformIO is not installed here).
 
 ## ADC and DAC
 
@@ -290,6 +553,7 @@ Tested on Ubuntu. Running the firmware simulations and tests needs these system 
 | Python environment | `uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` (or `pipx install uv`) |
 | Lint and format | `ruff`, `clang-format`, `clang-tidy` | Installed into `.venv` by `make setup`. Versions are pinned in `uv.lock`. |
 | Uploading to the board | PlatformIO (`pio`) | See "Build and upload". Not needed for the simulations or tests. |
+| Uploading assembly to a real Uno (optional) | `avrdude` | `sudo apt install avrdude`. See "Programming it in assembly". Not needed for the tests |
 | Optional plots | `gnuplot` | `sudo apt install gnuplot`. Only for `test/plotting-tools/plots.gp`. |
 
 One-time setup from the repository root:
@@ -309,8 +573,8 @@ Run from the repository root.
 | `make test-cpp` | Builds and runs every C++ unit test in `test/unit/` (firmware logic, firmware against mocks, and the shared simulation models). |
 | `make test-sims` | Reruns every `test/simulations/sim_*.cpp` simulation in a scratch folder and fails if any CSV it writes differs from the committed one in `test/plots/`. About 5 s. |
 | `make test-tables` | Fails if the generated NTC table files in `test/assembly/` differ from what the generator writes now. `make tables` regenerates them. |
-| `make test-asm` | Assembles the AVR routines in `test/assembly/` and runs them on a simulated ATmega328P (simavr): the NTC lookup for every ADC code, the 64-sample dithered ADC reading on a 401-point sweep, and the Timer1 tick against `millis()` polling (about 15 s). The first two must match their C++ references exactly, and all three must agree with the results in this README. |
-| `make test-py` | Runs the Python tests (`test/unit/test_make_svg.py`). |
+| `make test-asm` | Assembles the AVR routines in `test/assembly/` and runs them on a simulated ATmega328P (simavr): the NTC lookup for every ADC code, the 64-sample dithered ADC reading on a 401-point sweep, and the Timer1 tick against `millis()` polling (about 15 s), plus the clock cycles of each instruction and the `blink.S` example. The first two must match their C++ references exactly, and all three must agree with the results in this README. |
+| `make test-py` | Runs the Python tests: `test_make_svg.py` (plot generator and committed figures) and `test_docs.py` (every link and file name in the READMEs, and the register tables against the avr-gcc header). |
 | `make lint` | Runs clang-tidy and cppcheck on `src/`, `test/simulations/`, `test/assembly/` and `test/unit/`, and ruff on `test/`. |
 | `make format-check` | Fails if any C++ or Python file needs reformatting. `make format` fixes them. |
 
@@ -328,7 +592,7 @@ To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv 
 | `battery_model.h` | Duty-cycle average current and battery life | `sim_battery` |
 | `sampling_model.h` | Polling vs Timer1-flag sampling on a fake clock | `sim_sampling` |
 
-- `test/assembly/` holds AVR assembly programs that run on simavr and are checked against the C++ models: an integer NTC lookup (exact match with its C++ reference for all 1024 ADC codes, within 0.07 °C of the floating point model between -10 and 50 °C) a 64-sample ADC reading with LFSR dither, and a Timer1 1 Hz tick compared with `millis()` polling. See [test/assembly/README.md](test/assembly/README.md).
+- `test/assembly/` holds AVR assembly programs that run on simavr and are checked against the C++ models: an integer NTC lookup (exact match with its C++ reference for all 1024 ADC codes, within 0.07 °C of the floating point model between -10 and 50 °C), a 64-sample ADC reading with LFSR dither, and a Timer1 1 Hz tick compared with `millis()` polling. See [test/assembly/README.md](test/assembly/README.md).
 - The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.
 - Changing a model or an assumption changes the simulation output, and `make test-sims` then fails until the CSVs in `test/plots/` are regenerated and committed on purpose (see the commands below, then `make_svg.py`).
 - The `main()` of each `sim_*.cpp` (printing and CSV writing) is checked by the CSV comparison only, not by unit tests.
@@ -447,7 +711,7 @@ Two host-side models. Both are models, not measurements. They do not prove regis
 - Checks against the formulas (the program exits non-zero if they fail): 1 s is exact with prescaler 1024 and OCR1A = 15624 (16 MHz / 1024 = 15,625 Hz). 1 kHz is exact with prescaler 64 and OCR1A = 249 (250,000 Hz / 250). 333.3 ms needs 20831.25 counts at prescaler 256, so the best OCR1A is 20830 and the error is -12.0 ppm. 12.345 ms is exact on Timer1 (prescaler 8, OCR1A 24689) but 567 ppm off on Timer2. 5 s cannot be reached: the best is 4194.304 ms.
 - Plots: `timer_error` (Timer1 error per target on a log10(1 + ppm) axis, so 0 means exact), `timer_reach` (best achievable period against target, both timers, log-log; Timer2 flattens at 16.384 ms).
 - Assembly check: `test/assembly/timer_tick.S` sets Timer1 up the way this model says (CTC, prescaler 1024, OCR1A = 15624) and runs on a simulated ATmega328P in simavr. With the CPU asleep, 20 consecutive Timer1 interrupts were exactly 16,000,000 CPU cycles apart. With a busy main loop the intervals varied by at most 2 cycles (15,999,999 to 16,000,001) and the worst drift from an ideal 1 s clock was 1 cycle. See [test/assembly/README.md](test/assembly/README.md).
-- Limits: a 16 MHz that is exactly 16 MHz (a real resonator is off by tens to hundreds of ppm, which shifts every period by the same amount), no interrupt entry latency in the model itself (the assembly check measures it: about 2 cycles of jitter), no register-level behaviour in the model itself.
+- Limits: a 16 MHz that is exactly 16 MHz (a ceramic resonator like the Uno's is typically only accurate to about 0.5 % (5000 ppm), which shifts every period by the same amount), no interrupt entry latency in the model itself (the assembly check measures it: about 2 cycles of jitter), no register-level behaviour in the model itself.
 
 **Polling vs interrupt (`sim_sampling`)**
 - Model: a fake clock and 1000 readings per method. The loop() pass time is an assumption, not a measurement: each pass takes a random time, uniform from 0.5 to 10 ms (stand-in for I2C LCD writes and printing), drawn from `std::mt19937` with seed 12345. The range is the constants `PASS_MIN_MS` and `PASS_MAX_MS` at the top of `test/simulations/sim_sampling.cpp`. Every pass costs this time, including passes that read nothing, which is a simple and somewhat pessimistic choice.
@@ -460,7 +724,7 @@ Two host-side models. Both are models, not measurements. They do not prove regis
 - Limits: real loop() times depend on the code path (LCD writes only happen on a read pass) and on the I2C clock, the crystal error is not modeled, and the Timer1 ISR, TCCR1B/OCR1A setup and sleep code are not in the firmware. They exist only in the assembly check, which is a simulation too, with an assumed pass-time distribution.
 
 ### Battery life with sleep (estimate)
-`sim_battery` estimates battery life for a device that is awake for part of each second and asleep the rest. These are estimates from assumed currents, not measurements. **The firmware does not sleep yet.** The timer tick and sleep firmware work (ideas 1 and 2) has not been implemented, and `src/main.cpp` is unchanged. This only shows what sleeping could give.
+`sim_battery` estimates battery life for a device that is awake for part of each second and asleep the rest. These are estimates from assumed currents, not measurements. **The firmware does not sleep yet.** `src/main.cpp` is unchanged and polls `millis()`. The Timer1 tick and idle sleep in `test/assembly/timer_tick.S` are test programs for the simulator, not part of the firmware. This only shows what sleeping could give.
 
 - Model: average current = f x awake + (1 - f) x sleep + LCD, where f is the awake fraction of each second. Life = battery mAh / average mA. The LCD logic and the backlight (if on) stay powered during sleep, so they are added to both states. All values are constants at the top of `test/simulations/sim_battery.cpp` and are printed at the start of each run.
 - Assumed values: battery 2000 mAh (example capacity). From `sim_supply`: Uno board 45 mA awake, LCD logic 1.5 mA, backlight 20 mA. The DS18B20 is neglected (0.75 uA idle, 1 mA only while converting). Headline duty cycle: awake 100 ms of each 1000 ms (f = 0.10). The sweep covers f = 0.01 to 1.

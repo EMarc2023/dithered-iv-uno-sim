@@ -60,4 +60,5 @@ The formulas used by more than one simulation live in headers, so each is define
 - `../plots/`: CSV output of these programs and the figures built from it.
 - `../plotting-tools/`: turns the CSVs into SVG or PNG figures.
 - `../mock/`: Arduino, OneWire, DallasTemperature, Wire and LiquidCrystal_I2C stand-ins used by `sim.cpp` and the firmware tests.
+- `../assembly/`: AVR assembly programs that check the same models (NTC curve, dither, Timer1 tick) on a simulated ATmega328P.
 - `../unit/`: unit tests, including tests for every header here.

@@ -7,6 +7,9 @@ Two kinds of reference are checked in every .md file in the repository:
 
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -116,6 +119,104 @@ class TestFolderReadmesCoverTheirFolders(unittest.TestCase):
         plotting = (REPO / "test/plotting-tools/README.md").read_text()
         for svg in sorted((REPO / "test" / "plots").glob("*.svg")):
             self.assertIn(f"`{svg.stem}`", plotting, f"{svg.name} is not in the plotting-tools README")
+
+
+def avr_header_definitions():
+    """The macros avr-libc defines for the ATmega328P, or None if avr-gcc is not installed."""
+    if shutil.which("avr-gcc") is None:
+        return None
+    out = subprocess.run(
+        ["avr-gcc", "-mmcu=atmega328p", "-dM", "-E", "-x", "c", "-"],
+        input="#include <avr/io.h>\n",
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return dict(re.findall(r"#define (\w+) (.*)", out))
+
+
+AVR_DEFS = avr_header_definitions()
+REGISTER_ROW = re.compile(
+    r"^\| `(\w+)` \| (0x[0-9A-F]{2})(?:-(0x[0-9A-F]{2}))? \| (0x[0-9A-F]{2}|-) \| ([^|]+) \| ([^|]*) \| ", re.MULTILINE
+)
+
+
+@unittest.skipIf(AVR_DEFS is None, "avr-gcc is not installed")
+class TestRegisterTables(unittest.TestCase):
+    """Every address, width and bit position in the README's register tables must match the avr-gcc header."""
+
+    @classmethod
+    def setUpClass(cls):
+        text = (REPO / "README.md").read_text()
+        start = text.index("### Registers")
+        end = text.index("### Clock and clock cycles")
+        cls.rows = REGISTER_ROW.findall(text[start:end])
+
+    def test_the_tables_are_not_empty(self):
+        self.assertGreaterEqual(len(self.rows), 40)
+
+    def test_addresses_and_widths_match_the_header(self):
+        problems = []
+        for name, data, data_high, io, width, _bits in self.rows:
+            m = re.match(r"_SFR_(IO|MEM)(8|16)\((0x[0-9A-Fa-f]+)\)", AVR_DEFS[name])
+            kind, header_width, address = m.group(1), int(m.group(2)), int(m.group(3), 16)
+            expected_data = address + 0x20 if kind == "IO" else address
+            if int(data, 16) != expected_data:
+                problems.append(f"{name}: data address {data}, header says 0x{expected_data:02X}")
+            if bool(data_high) != (header_width == 16):
+                problems.append(f"{name}: address range does not match a {header_width}-bit register")
+            if data_high and int(data_high, 16) != expected_data + 1:
+                problems.append(f"{name}: high byte is not at the next address")
+            expected_io = f"0x{address:02X}" if kind == "IO" else "-"
+            if io != expected_io:
+                problems.append(f"{name}: I/O address {io}, header says {expected_io}")
+            if not width.startswith("16" if header_width == 16 else "8"):
+                problems.append(f"{name}: width {width}, header says {header_width}")
+        self.assertEqual(problems, [])
+
+    def test_bit_names_sit_at_the_bit_positions_listed(self):
+        problems = []
+        checked = 0
+        for name, *_rest, bits in [(r[0], r[5]) for r in self.rows]:
+            if bits.strip() in ("", "all 8 bits"):
+                continue
+            names = bits.split()
+            if len(names) != 8:
+                problems.append(f"{name}: {len(names)} bit names, expected 8")
+                continue
+            for index, bit_name in enumerate(names):
+                if bit_name == "-":
+                    continue
+                key = f"SREG_{bit_name}" if name == "SREG" else bit_name
+                value = int(re.sub(r"[()]", "", AVR_DEFS[key]))
+                checked += 1
+                if value != 7 - index:
+                    problems.append(f"{name}: {bit_name} is bit {value} in the header, listed as bit {7 - index}")
+        self.assertEqual(problems, [])
+        self.assertGreater(checked, 80)
+
+
+@unittest.skipIf(shutil.which("avr-gcc") is None, "avr-gcc is not installed")
+class TestAssemblyWorkflowInReadme(unittest.TestCase):
+    """The commands the README tells you to run on blink.S must work, and its numbers must be true."""
+
+    def test_documented_commands_run_and_the_size_is_right(self):
+        readme = (REPO / "README.md").read_text()
+        claimed = int(re.search(r"`test/assembly/blink\.S` \((\d+) bytes of flash\)", readme).group(1))
+        with tempfile.TemporaryDirectory() as tmp:
+            elf = Path(tmp) / "blink.elf"
+            hexfile = Path(tmp) / "blink.hex"
+
+            def run(*cmd):
+                return subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, check=True).stdout
+
+            run("avr-gcc", "-mmcu=atmega328p", "-nostdlib", "-Itest/assembly", "-o", str(elf), "test/assembly/blink.S")
+            size = run("avr-size", str(elf)).split("\n")[1].split()
+            self.assertEqual(int(size[0]), claimed, "README says blink.S is a different size")
+            self.assertIn("sbi", run("avr-objdump", "-d", str(elf)))
+            self.assertIn("loop", run("avr-nm", "-n", str(elf)))
+            run("avr-objcopy", "-O", "ihex", "-R", ".eeprom", str(elf), str(hexfile))
+            self.assertTrue(hexfile.read_text().startswith(":"))
 
 
 if __name__ == "__main__":

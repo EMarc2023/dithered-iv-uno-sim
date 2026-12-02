@@ -2,6 +2,8 @@
 
 Assembly routines for the ATmega328P (the Uno's chip), run on the `simavr` simulator and checked against the C++ models of this project. The goal is to validate the models: if the integer routine that would run on the chip disagrees with the floating point model, one of them is wrong.
 
+For the chip's pins, memories, registers (with their widths), clock and the commands to assemble and run a program, see [The microcontroller: ATmega328P](../../README.md#the-microcontroller-atmega328p) in the top-level README.
+
 Nothing here is flashed to a real chip. The firmware in `../../src/` is unchanged and does not use these routines. Results come from a simulator, so cycle counts and timing are simulated, not measured on hardware.
 
 ## Status
@@ -11,6 +13,7 @@ Nothing here is flashed to a real chip. The firmware in `../../src/` is unchange
 | B | NTC thermistor temperature from an ADC code (`ntc_lookup.S`) | done, verified for all 1024 codes |
 | A | ADC oversampling (64 samples) with LFSR dither (`adc_oversample.S`) | done, checked against the C++ reference and the README's dither results |
 | C | Timer1 1 Hz tick (compare value 15624, prescaler 1024) against `millis()` polling (`timer_tick.S`) | done, checked against `sim_timer` and `sim_sampling` |
+| - | Clock cycles per instruction (`instr_timing.S`) and a counted-loop example (`blink.S`) | done, checked against the datasheet counts and a hand-worked formula |
 
 ## Files
 
@@ -29,6 +32,9 @@ Nothing here is flashed to a real chip. The firmware in `../../src/` is unchange
 | `adc_harness.cpp` | The simavr harness for `adc_oversample64`: models the analog side, then checks results and statistics. |
 | `timer_tick.S` | A complete program with its own interrupt vector table: Timer1 1 Hz tick and Arduino-style `millis()` polling, three modes chosen by pins PD1:PD0. |
 | `tick_harness.cpp` | The simavr harness for it: drives the mode pins, timestamps the markers the program toggles, and compares with `sim_timer` and `sim_sampling`. |
+| `blink.S` | The smallest complete program (22 bytes): toggles PB5 with counted delay loops. Its period is worked out by hand in the file. |
+| `instr_timing.S` | One 8-byte block per instruction, so the harness can run each instruction alone and count its cycles. |
+| `cycles_harness.cpp` | The simavr harness for the two programs above. |
 
 ## NTC lookup (step B)
 
@@ -133,6 +139,14 @@ The harness fails on any unexpected interrupt (the unused vectors all jump to a 
 - **simavr and `sbi` on a pin register:** `sbi PINB, 5` toggled PB5 and also toggled PB4 when PB4 was high. The datasheet says a write to a `PINx` bit toggles only that bit, and `sbi` is the recommended way to do it, so this looks like a simavr difference from the chip (it seems to read the pin levels and write them back). The program uses `out PINB, r16` instead, which writes exactly the bit wanted and works on both.
 - **Real-time sleep:** simavr's default sleep callback waits in real time while the CPU sleeps. The harness replaces it with a function that returns at once.
 
+## Clock cycles and the blink example
+
+`instr_timing.S` holds one 8-byte block per instruction, and `cycles_harness.cpp` runs exactly one instruction of each kind (setting registers and flags first where the instruction needs them) and reads simavr's cycle counter. 37 cases covering 34 instructions (branches and skips are tested taken and not taken) all cost the datasheet number of cycles. The table is in the top-level README under "Clock and clock cycles". The harness also checks the first opcode word of every block, so a block that is out of order is reported.
+
+`blink.S` toggles PB5 with nothing but counted loops, and the comment at the top works out its period by hand: `128 x N + 132` cycles for 32 passes of an inner loop of `N` iterations, which is 8,000,132 cycles = 500.00825 ms for `N` = 62500. The harness measures five toggles and requires exactly that interval. Changing the program without redoing the arithmetic makes the check fail.
+
+The datasheet counts used here are for a device with a 16-bit program counter (the ATmega328P): `call` and `ret` take 4 cycles, `rcall` 3, `jmp` 3, `rjmp` 2. Interrupt response (4 cycles) and the wake-up from sleep are not measured here.
+
 ## Run
 
 From the repository root:
@@ -154,6 +168,11 @@ By hand, from this folder:
     g++ -std=c++17 -Wall -Wextra -I. -o tick_harness tick_harness.cpp -lsimavr
     ./tick_harness tick.elf      # about 15 s: it simulates a few minutes of CPU time
 
+    avr-gcc -mmcu=atmega328p -nostdlib -I. -o itime.elf instr_timing.S
+    avr-gcc -mmcu=atmega328p -nostdlib -I. -o blink.elf blink.S
+    g++ -std=c++17 -Wall -Wextra -o cycles_harness cycles_harness.cpp -lsimavr
+    ./cycles_harness itime.elf blink.elf
+
 The stub must be listed first so that it lands at address 0. The harness checks this and stops if it does not.
 
 Install the tools with `sudo apt install gcc-avr binutils-avr avr-libc simavr libsimavr-dev`. `make doctor` checks that they are present.
@@ -166,7 +185,7 @@ simavr's `BREAK` instruction does nothing without a debugger attached, so the ha
 
 - **simavr's ADC is not the model's ADC.** simavr takes the input as whole millivolts and converts with `mV * 1023 / vref`, truncated. This project's model rounds `v / 5 V * 1024` to the nearest code, and the ATmega328P datasheet formula uses 1024. So simavr cannot validate the ADC quantization model. Step B does not use the ADC (the routine takes a code), so it is not affected. Step A injects codes by choosing the input millivolts that make simavr return the code wanted. The ADC timing is not affected: simavr samples the input about 2 ADC clocks after a start and completes the conversion after about 13, and the measured 1686 cycles per sample (with the loop code) agrees with the datasheet's 13 clocks.
 - The analog dither path (PWM, filter, summing resistor, amplitude) exists only as the harness model described above.
-- The `millis()` in `timer_tick.S` is a re-implementation of the Arduino core's algorithm, not the core's own code, and the pass-time distribution is assumed. The crystal is taken as exactly 16 MHz, so a real board's oscillator error (tens to hundreds of ppm) is not in these numbers.
+- The `millis()` in `timer_tick.S` is a re-implementation of the Arduino core's algorithm, not the core's own code, and the pass-time distribution is assumed. The clock is taken as exactly 16 MHz, so a real board's oscillator error is not in these numbers. The Uno's ceramic resonator is typically only accurate to about 0.5 %.
 - The beta-model NTC curve is itself a model. This work shows that the integer routine matches it, not that it matches a real thermistor.
 
 ## Related

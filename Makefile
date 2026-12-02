@@ -118,6 +118,18 @@ $(BUILD)/tick.elf: $(ASM_DIR)/timer_tick.S
 	@mkdir -p $(BUILD)
 	avr-gcc -mmcu=atmega328p -nostdlib -I$(ASM_DIR) -o $@ $<
 
+$(BUILD)/itime.elf: $(ASM_DIR)/instr_timing.S
+	@mkdir -p $(BUILD)
+	avr-gcc -mmcu=atmega328p -nostdlib -I$(ASM_DIR) -o $@ $<
+
+$(BUILD)/blink.elf: $(ASM_DIR)/blink.S
+	@mkdir -p $(BUILD)
+	avr-gcc -mmcu=atmega328p -nostdlib -I$(ASM_DIR) -o $@ $<
+
+$(BUILD)/cycles_harness: $(ASM_DIR)/cycles_harness.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) -std=c++17 -Wall -Wextra -o $@ $< -lsimavr
+
 $(BUILD)/ntc_harness: $(ASM_DIR)/ntc_harness.cpp $(ASM_DIR)/ntc_fixed.h $(ASM_DIR)/ntc_table.h
 	@mkdir -p $(BUILD)
 	$(CXX) -std=c++17 -Wall -Wextra -I$(ASM_DIR) -o $@ $< -lsimavr
@@ -130,13 +142,15 @@ $(BUILD)/tick_harness: $(ASM_DIR)/tick_harness.cpp test/simulations/sampling_mod
 	@mkdir -p $(BUILD)
 	$(CXX) -std=c++17 -Wall -Wextra -I$(ASM_DIR) -o $@ $< -lsimavr
 
-test-asm: $(BUILD)/ntc.elf $(BUILD)/ntc_harness $(BUILD)/adc.elf $(BUILD)/adc_harness $(BUILD)/tick.elf $(BUILD)/tick_harness
+test-asm: $(BUILD)/ntc.elf $(BUILD)/ntc_harness $(BUILD)/adc.elf $(BUILD)/adc_harness $(BUILD)/tick.elf $(BUILD)/tick_harness $(BUILD)/itime.elf $(BUILD)/blink.elf $(BUILD)/cycles_harness
 	@echo "== assembly on simavr (ATmega328P): ntc_lookup"
 	@$(BUILD)/ntc_harness $(BUILD)/ntc.elf
 	@echo "== assembly on simavr (ATmega328P): adc_oversample64"
 	@$(BUILD)/adc_harness $(BUILD)/adc.elf
 	@echo "== assembly on simavr (ATmega328P): Timer1 tick and millis() polling (about 15 s)"
 	@$(BUILD)/tick_harness $(BUILD)/tick.elf
+	@echo "== assembly on simavr (ATmega328P): clock cycles per instruction and the blink example"
+	@$(BUILD)/cycles_harness $(BUILD)/itime.elf $(BUILD)/blink.elf
 
 test-py:
 	@echo "== python"
