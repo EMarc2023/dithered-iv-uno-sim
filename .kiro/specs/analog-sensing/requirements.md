@@ -77,6 +77,10 @@ An NTC thermistor in a voltage divider would feed the Uno's 10-bit ADC. This spe
 
 5.4 THE SYSTEM SHALL state that the model is an ideal quantizer without ADC noise and that dithering improves resolution, not accuracy. **[Implemented]** Evidence: `README.md` ("Interpretation").
 
+5.5 THE SYSTEM SHALL show the effect of the dither on the NTC temperature estimate in °C, as estimated against true (modeled) temperature with an ideal reference line, for undithered and dithered 64-sample readings, and state the size of one ADC code in °C. **[Implemented]** (as a simulation) Evidence: `test/simulations/sim_dither_temperature.cpp`, `test/plots/dither_temperature.csv`, `test/plots/dither_temperature_hot.csv`, `test/plots/dither_temperature_range.csv`, `test/plots/dither_temperature_estimate.svg`, `README.md` ("Why dithering matters for a temperature reading"), tests `TestDitherTemperatureSection`, `ntc_temperature_from_counts_agrees_with_from_code_for_every_code`.
+
+5.6 THE SYSTEM SHALL convert a dithered 64-sample reading to °C on the ATmega328P, keeping the fractional part of the ADC average. **[Planned]** Not implemented. `adc_oversample.S` and `ntc_lookup.S` are verified separately and are not chained; `ntc_lookup.S` takes a whole ADC code.
+
 ### Requirement 6: Dithered oversampling in AVR assembly
 **User Story:** As a learner of AVR assembly, I want the dithering written for the chip, so that I see its real cost in cycles and bytes.
 

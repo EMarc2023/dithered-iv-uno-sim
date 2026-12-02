@@ -28,6 +28,7 @@ From the repository root, `make test-sims` builds and runs all of them (except `
 | `sim_analog.cpp` | TMP36, LM35 and a 10 kΩ NTC divider read by the Uno's 10-bit ADC: voltage, counts, recovered temperature, quantization error, NTC current. | `analog.csv` |
 | `sim_supply.cpp` | Static 5 V rail current, voltage drop and power for six load cases (backlight, DS18B20 conversion, bus low). | `supply.csv` |
 | `sim_dither.cpp` | The ADC transfer characteristic with and without ±1 LSB triangular dither, averaged over 64 samples. | `dither.csv` |
+| `sim_dither_temperature.cpp` | The NTC temperature estimate in °C with and without dither: a fine sweep around 25 °C and 85 °C, and the error over one ADC step from -10 to 120 °C. | `dither_temperature.csv`, `dither_temperature_hot.csv`, `dither_temperature_range.csv` |
 | `sim_transient_supply.cpp` | Power-up inrush and ringing of the supply (series RLC), and the rail's response to a load step for three decoupling capacitors. | `inrush.csv`, `loadstep.csv`, `loadstep_summary.csv` |
 | `sim_thermal.cpp` | DS18B20 thermal lag and self-heating: bare TO-92 package against a waterproof probe, after a room temperature step. | `thermal.csv` |
 | `sim_coupled.cpp` | Supply rail droop feeding the ADC reference, plus self-heating, for a DS18B20, a TMP36 and an NTC divider at once. | `coupled.csv` |
@@ -41,7 +42,7 @@ The formulas used by more than one simulation live in headers, so each is define
 
 | Header | Contents | Used by |
 |---|---|---|
-| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_thermal`, `sim_coupled` |
+| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled` |
 | `supply_model.h` | Assumed board currents, source and pull-up values, total rail current | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply` |
 | `models.h` | Series RLC supply rail and lumped thermal RC chain (RK4 integrator), assumed package values | `sim_transient_supply`, `sim_thermal`, `sim_coupled` |
 | `timer_model.h` | AVR timer compare-value search | `sim_timer` |

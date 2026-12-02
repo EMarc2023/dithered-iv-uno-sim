@@ -21,6 +21,68 @@ This project has two temperature paths. They do not share hardware or firmware.
 
 Both end the same way: the Uno writes °C and °F to the LCD over I2C. The thermistor chain is described in "Optional analog path: NTC thermistor". Everything else in this README about wiring, the LCD and firmware refers to the DS18B20 build, except the analog, dither and coupled simulations, which model the Uno ADC.
 
+## Why dithering matters for a temperature reading (modeled, NTC path only)
+
+Everything in this section is modeled (`sim_dither_temperature`), not measured. It applies to the NTC thermistor path, which is a simulation and an assembly exercise. The DS18B20 firmware does not use the Uno ADC.
+
+The chain, from the room to the number on the display:
+
+```
+temperature --> NTC resistance --> voltage at A0 --> ADC code (0..1023) --> temperature estimate
+   T (°C)      R = 10k·exp(B(1/T-1/298.15))   5 V · 10k/(10k+R)        round(V / 4.883 mV)     inverse of the beta model
+                                                                             |
+                                       one code = a fixed step of voltage, but a step of 0.09 to 1 °C
+```
+
+The ADC only reports whole codes. Every voltage within one 4.883 mV step gives the same code, so every temperature within that step gives the same estimate. The size of that step in °C depends on the temperature, because the thermistor is non-linear (modeled, beta 3950):
+
+| True temperature | One ADC code is | Worst-case error without dither (half a code) |
+|---|---|---|
+| 0 °C | 0.104 °C | ±0.052 °C |
+| 25 °C | 0.088 °C | ±0.044 °C |
+| 50 °C | 0.133 °C | ±0.066 °C |
+| 85 °C | 0.359 °C | ±0.179 °C |
+| 100 °C | 0.565 °C | ±0.282 °C |
+
+Averaging 64 readings does not help on its own. A steady input gives the same code every time, so the average is that code. Adding ±1 LSB of triangular dither makes the code flip between neighbouring values in proportion to where the voltage sits inside the step. The 64-sample average then tracks the true voltage, and the estimate tracks the true temperature.
+
+Worked example, true temperature 85.00 °C (modeled; the dithered value is one seeded run, seed 12345):
+
+| Stage | Value |
+|---|---|
+| NTC resistance | 1086.7 Ω |
+| Divider voltage at A0 | 4.5099 V |
+| Exact position in ADC counts | 923.63 |
+| ADC code without dither (rounded) | 924 |
+| Estimate without dither | 85.132 °C (error +0.132 °C) |
+| Estimate with dither, 64 samples | 85.020 °C (error +0.020 °C) |
+
+The graphs plot the estimated temperature against the true temperature, with the ideal line (estimate equals truth). The first covers 25.0 to 25.5 °C, where one code is 0.09 °C. The second covers 84 to 86 °C, where one code is 0.36 °C and the steps are easy to see.
+
+![Estimated vs true temperature from 25.0 to 25.5 C: the undithered estimate is a staircase, the dithered 64-sample estimate follows the ideal line](test/plots/dither_temperature_estimate.svg)
+
+![Estimated vs true temperature from 84 to 86 C: the undithered estimate is a staircase, the dithered 64-sample estimate follows the ideal line](test/plots/dither_temperature_estimate_hot.svg)
+
+*Modeled NTC (10 kΩ, beta 3950, 10 kΩ divider, 5 V reference, ideal 10-bit ADC). Red: one conversion, no dither. Green: average of 64 conversions with ±1 LSB triangular dither. Blue: the ideal line.*
+
+Over the whole range the three lines would lie on top of each other at this scale, which is why the graphs zoom in. The error over one code step, across the temperature range:
+
+![RMS temperature error without and with dither, and the size of one ADC code, from -10 to 120 C](test/plots/dither_temperature_resolution.svg)
+
+| True temperature | One code | RMS error, no dither | RMS error, dither + 64 samples |
+|---|---|---|---|
+| 0 °C | 0.1044 °C | 0.0301 °C | 0.0067 °C |
+| 50 °C | 0.1328 °C | 0.0385 °C | 0.0088 °C |
+| 100 °C | 0.5648 °C | 0.1622 °C | 0.0338 °C |
+
+The numbers above come from `test/plots/dither_temperature_range.csv` and are checked against it by `test/unit/test_docs.py`.
+
+What this shows and what it does not:
+- **Dither improves resolution, not accuracy.** It removes the quantization error of the ADC. It does not correct the thermistor tolerance, the beta value, the reference voltage or self-heating. A 1 % error in R25 shifts the estimate by about 0.2 °C near 25 °C (T²/B × 0.01), which is larger than the quantization error at 25 °C.
+- **The benefit grows with temperature.** The thermistor curve is flat at the hot end, so one code spans a wider range of temperature. At 20 °C dither lowers the rms error from 0.025 °C to 0.005 °C. At 100 °C it lowers it from 0.16 °C to 0.03 °C.
+- **Not on the chip yet.** The two assembly routines exist and are verified separately: `adc_oversample.S` returns the 64-sample sum, and `ntc_lookup.S` converts a whole ADC code. They are not chained, so the dithered reading is not converted to °C with its fractional part on the ATmega328P. This is outstanding (see `.kiro/specs/analog-sensing/tasks.md`).
+- The analog dither network (PWM and RC filter) has not been built, and the ADC model has no noise or nonlinearity. Real ADC noise may already act as some dither.
+
 ## Simulation: Uno ADC with vs without dither (analog sensor path only)
 These plots model the Uno's 10-bit ADC. The DS18B20 build does not use that ADC, so the plots do not describe its readings. They apply only to an analog sensor on A0, such as the NTC thermistor path. The dither is simulated, not built or measured.
 
@@ -585,7 +647,7 @@ To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv 
 
 | Header | Contents | Used by |
 |---|---|---|
-| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_thermal`, `sim_coupled` |
+| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled` |
 | `supply_model.h` | Assumed board currents, source and pull-up values, total rail current | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply` |
 | `models.h` | Series RLC supply rail and thermal RC chain (RK4) | `sim_transient_supply`, `sim_thermal`, `sim_coupled` |
 | `timer_model.h` | AVR timer compare-value search | `sim_timer` |
@@ -618,6 +680,7 @@ Simulations (run in `test/simulations/`):
 | `g++ -std=c++17 -Wall -o sim_analog sim_analog.cpp && ./sim_analog` | `test/plots/analog.csv` (0.5 C steps) | Also prints the terminal table (10 C steps). |
 | `g++ -std=c++17 -Wall -o sim_supply sim_supply.cpp && ./sim_supply` | `test/plots/supply.csv` | |
 | `g++ -std=c++17 -Wall -o sim_dither sim_dither.cpp && ./sim_dither` | `test/plots/dither.csv` | ADC transfer with and without dither. |
+| `g++ -std=c++17 -Wall -o sim_dither_temperature sim_dither_temperature.cpp && ./sim_dither_temperature` | `test/plots/dither_temperature.csv`, `dither_temperature_hot.csv`, `dither_temperature_range.csv` | NTC temperature estimate with and without dither, in °C. |
 | `g++ -std=c++17 -Wall -o sim_transient_supply sim_transient_supply.cpp && ./sim_transient_supply` | `test/plots/inrush.csv`, `test/plots/loadstep.csv`, `test/plots/loadstep_summary.csv` | Power-up ringing and load step vs capacitor. Needs the shared headers in this folder. |
 | `g++ -std=c++17 -Wall -o sim_thermal sim_thermal.cpp && ./sim_thermal` | `test/plots/thermal.csv` | Bare TO-92 vs probe, step and self-heating. Needs the shared headers in this folder. |
 | `g++ -O2 -std=c++17 -Wall -o sim_coupled sim_coupled.cpp && ./sim_coupled` | `test/plots/coupled.csv` | Rail droop + self-heating + ADC. About 4 s with `-O2` (much slower without). Needs the shared headers in this folder. |
@@ -629,7 +692,7 @@ Plotting (run in `test/plotting-tools/`):
 
 | Command | Generates | Notes |
 |---|---|---|
-| `python3 make_svg.py` | `test/plots/analog_voltage.svg`, `analog_counts.svg`, `analog_error.svg`, `ntc_current.svg`, `ntc_calibration.svg`, `supply_current.svg`, `supply_power.svg`, `dither_transfer.svg`, `dither_error.svg`, `dither_compare.svg`, `inrush_voltage.svg`, `inrush_current.svg`, `loadstep_dip.svg`, `loadstep_peak.svg`, `loadstep_settle.svg`, `thermal_step.svg`, `thermal_lag.svg`, `thermal_selfheat.svg`, `coupled_rail.svg`, `coupled_tmp36_stack.svg`, `coupled_total.svg`, `timer_error.svg`, `timer_reach.svg`, `sampling_interval.svg`, `sampling_drift.svg`, `sampling_hist.svg`, `battery_life.svg`, `battery_life_log.svg` | Standard library only. Only reads the CSVs, so the CSVs must already exist. |
+| `python3 make_svg.py` | `test/plots/analog_voltage.svg`, `analog_counts.svg`, `analog_error.svg`, `ntc_current.svg`, `ntc_calibration.svg`, `supply_current.svg`, `supply_power.svg`, `dither_transfer.svg`, `dither_error.svg`, `dither_compare.svg`, `dither_temperature_estimate.svg`, `dither_temperature_estimate_hot.svg`, `dither_temperature_resolution.svg`, `inrush_voltage.svg`, `inrush_current.svg`, `loadstep_dip.svg`, `loadstep_peak.svg`, `loadstep_settle.svg`, `thermal_step.svg`, `thermal_lag.svg`, `thermal_selfheat.svg`, `coupled_rail.svg`, `coupled_tmp36_stack.svg`, `coupled_total.svg`, `timer_error.svg`, `timer_reach.svg`, `sampling_interval.svg`, `sampling_drift.svg`, `sampling_hist.svg`, `battery_life.svg`, `battery_life_log.svg` | Standard library only. Only reads the CSVs, so the CSVs must already exist. |
 | `gnuplot plots.gp` | PNG versions of the analog and supply plots in `test/plots/` | Optional. Needs gnuplot (`sudo dnf install gnuplot` or `yum install gnuplot` on Amazon Linux/RHEL). Not run yet. Does not cover the dither, transient, thermal or coupled plots. |
 
 Firmware (run from the project root):
@@ -660,6 +723,7 @@ What to rerun after a change:
 | `sim_analog.cpp` | `sim_analog`, then `make_svg.py` |
 | `sim_supply.cpp` | `sim_supply`, then `make_svg.py` |
 | `sim_dither.cpp` | `sim_dither`, then `make_svg.py` |
+| `sim_dither_temperature.cpp` | `sim_dither_temperature`, then `make_svg.py` |
 | `sim_transient_supply.cpp` | `sim_transient_supply`, then `make_svg.py` |
 | `sim_thermal.cpp` | `sim_thermal`, then `make_svg.py` |
 | `sim_coupled.cpp` | `sim_coupled`, then `make_svg.py` |
@@ -667,7 +731,7 @@ What to rerun after a change:
 | `sim_sampling.cpp` | `sim_sampling`, then `make_svg.py` |
 | `sim_battery.cpp` | `sim_battery`, then `make_svg.py` |
 | `models.h` (shared RLC and thermal models, package values) | all three of `sim_transient_supply`, `sim_thermal`, `sim_coupled`, then `make_svg.py` |
-| `analog_models.h` | `sim_analog`, `sim_dither`, `sim_thermal`, `sim_coupled`, then `make_svg.py` |
+| `analog_models.h` | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled`, then `make_svg.py` |
 | `supply_model.h` | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply`, then `make_svg.py` |
 | `timer_model.h`, `battery_model.h` or `sampling_model.h` | `sim_timer`, `sim_battery` or `sim_sampling` respectively, then `make_svg.py` |
 | `make_svg.py` (plot styling, titles, colors) | `make_svg.py` only |

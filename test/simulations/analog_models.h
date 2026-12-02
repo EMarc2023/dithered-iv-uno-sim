@@ -37,6 +37,12 @@ inline double ntcTemperatureFromCode(int n) {
   const double r = R_FIXED * (VREF - v) / v;
   return ntcTemperature(r);
 }
+// Same formula for a non-integer count, such as the average of several dithered conversions.
+inline double ntcTemperatureFromCounts(double counts) {
+  const double v = counts * VREF / 1024.0;
+  const double r = R_FIXED * (VREF - v) / v;
+  return ntcTemperature(r);
+}
 
 // ---- TMP36 (500 mV + 10 mV/C) and LM35 (10 mV/C) -----------------------------------------------------------
 inline double tmp36Voltage(double c) { return 0.5 + 0.01 * c; }

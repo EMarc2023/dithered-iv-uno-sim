@@ -4,7 +4,7 @@ Scripts that turn the simulation CSV data in `../plots/` (that is `test/plots/`)
 
 ## `make_svg.py`
 
-Writes 28 SVG figures into `../plots/`. It uses only the Python standard library (Python 3.10 or newer) and needs no extra install. It locates `../plots/` from its own path, so it works from any directory.
+Writes 31 SVG figures into `../plots/`. It uses only the Python standard library (Python 3.10 or newer) and needs no extra install. It locates `../plots/` from its own path, so it works from any directory.
 
     python3 test/plotting-tools/make_svg.py      # from the repository root
     python3 make_svg.py                          # or from this folder
@@ -16,6 +16,7 @@ It reads these CSVs and writes these figures:
 | `analog.csv` (`sim_analog`) | `analog_voltage`, `analog_counts`, `analog_error`, `ntc_current`, `ntc_calibration` |
 | `supply.csv` (`sim_supply`) | `supply_current`, `supply_power` |
 | `dither.csv` (`sim_dither`) | `dither_transfer`, `dither_error`, `dither_compare` |
+| `dither_temperature.csv`, `dither_temperature_hot.csv`, `dither_temperature_range.csv` (`sim_dither_temperature`) | `dither_temperature_estimate`, `dither_temperature_estimate_hot`, `dither_temperature_resolution` |
 | `inrush.csv` (`sim_transient_supply`) | `inrush_voltage`, `inrush_current` |
 | `loadstep.csv` (`sim_transient_supply`) | `loadstep_dip` |
 | `loadstep_summary.csv` (`sim_transient_supply`) | `loadstep_peak`, `loadstep_settle` |

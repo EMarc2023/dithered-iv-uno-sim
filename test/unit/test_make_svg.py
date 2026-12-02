@@ -172,7 +172,7 @@ class TestEndToEnd(InTempDir):
     def test_main_generates_valid_svgs(self):
         make_svg.main()
         svgs = sorted(self.plots.glob("*.svg"))
-        self.assertGreaterEqual(len(svgs), 28)
+        self.assertGreaterEqual(len(svgs), 31)
         for svg in svgs:
             root = ET.parse(svg).getroot()
             self.assertEqual(root.tag, f"{SVG_NS}svg", svg.name)

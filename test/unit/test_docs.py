@@ -5,6 +5,8 @@ Two kinds of reference are checked in every .md file in the repository:
   2. File names in backticks, such as `src/main.cpp`, `../plots/`, or `sim_analog.cpp`.
 """
 
+import csv
+import math
 import os
 import re
 import shutil
@@ -131,9 +133,9 @@ class TestFolderReadmesCoverTheirFolders(unittest.TestCase):
     def test_every_committed_csv_is_in_the_simulations_readme_and_plot_table(self):
         sims = (REPO / "test/simulations/README.md").read_text()
         plotting = (REPO / "test/plotting-tools/README.md").read_text()
-        for csv in sorted((REPO / "test" / "plots").glob("*.csv")):
-            self.assertIn(csv.name, sims, f"{csv.name} is not in the simulations README")
-            self.assertIn(csv.name, plotting, f"{csv.name} is not in the plotting-tools README")
+        for csv_file in sorted((REPO / "test" / "plots").glob("*.csv_file")):
+            self.assertIn(csv_file.name, sims, f"{csv_file.name} is not in the simulations README")
+            self.assertIn(csv_file.name, plotting, f"{csv_file.name} is not in the plotting-tools README")
 
     def test_every_committed_svg_is_in_the_plotting_tools_readme(self):
         plotting = (REPO / "test/plotting-tools/README.md").read_text()
@@ -237,6 +239,73 @@ class TestAssemblyWorkflowInReadme(unittest.TestCase):
             self.assertIn("loop", run("avr-nm", "-n", str(elf)))
             run("avr-objcopy", "-O", "ihex", "-R", ".eeprom", str(elf), str(hexfile))
             self.assertTrue(hexfile.read_text().startswith(":"))
+
+
+class TestDitherTemperatureSection(unittest.TestCase):
+    """Numbers in "Why dithering matters for a temperature reading" are recomputed from the beta model and the CSVs."""
+
+    B, R25, T25, R_FIXED, VREF = 3950.0, 10e3, 298.15, 10e3, 5.0
+
+    @classmethod
+    def setUpClass(cls):
+        text = (REPO / "README.md").read_text()
+        start = text.index("## Why dithering matters for a temperature reading")
+        cls.section = text[start : text.index("## Simulation: Uno ADC with vs without dither")]
+
+    def counts(self, c):
+        r = self.R25 * math.exp(self.B * (1 / (c + 273.15) - 1 / self.T25))
+        return self.VREF * self.R_FIXED / (self.R_FIXED + r) / self.VREF * 1024, r
+
+    def temperature(self, counts):
+        v = counts * self.VREF / 1024
+        r = self.R_FIXED * (self.VREF - v) / v
+        return 1 / (1 / self.T25 + math.log(r / self.R25) / self.B) - 273.15
+
+    def per_code(self, c):
+        n = self.counts(c)[0]
+        return abs(self.temperature(n + 0.5) - self.temperature(n - 0.5))
+
+    def test_one_code_table_matches_the_model(self):
+        rows = re.findall(r"^\| (\d+) °C \| ([\d.]+) °C \| ±([\d.]+) °C \|$", self.section, re.MULTILINE)
+        self.assertEqual(len(rows), 5)
+        for t, step, half in rows:
+            self.assertAlmostEqual(float(step), self.per_code(int(t)), delta=0.0006, msg=t)
+            self.assertAlmostEqual(float(half), self.per_code(int(t)) / 2, delta=0.0006, msg=t)
+
+    def test_worked_example_matches_the_model_and_the_csv(self):
+        n, r = self.counts(85.0)
+        code = round(n)
+        self.assertIn(f"{r:.1f} Ω", self.section)
+        self.assertIn(f"{n * self.VREF / 1024:.4f} V", self.section)
+        self.assertIn(f"{n:.2f}", self.section)
+        self.assertIn(f"| {code} |", self.section)
+        plain = self.temperature(code)
+        self.assertIn(f"{plain:.3f} °C (error {plain - 85:+.3f} °C)", self.section)
+        with open(REPO / "test/plots/dither_temperature_hot.csv", newline="") as f:
+            row = next(r for r in csv.DictReader(f) if abs(float(r["T_true_C"]) - 85.0) < 1e-9)
+        dith = float(row["T_dither_C"])
+        self.assertIn(f"{dith:.3f} °C (error {dith - 85:+.3f} °C)", self.section)
+
+    def test_range_table_matches_the_csv(self):
+        with open(REPO / "test/plots/dither_temperature_range.csv", newline="") as f:
+            data = {int(r["T_C"]): r for r in csv.DictReader(f)}
+        rows = re.findall(r"^\| (\d+) °C \| ([\d.]+) °C \| ([\d.]+) °C \| ([\d.]+) °C \|$", self.section, re.MULTILINE)
+        self.assertEqual(len(rows), 3)
+        for t, step, plain, dith in rows:
+            d = data[int(t)]
+            self.assertEqual(
+                (step, plain, dith), (d["C_per_code"], d["rms_nodither_C"], d["rms_dither_C"]), msg=f"{t} C"
+            )
+
+    def test_dither_is_better_everywhere_in_the_csv(self):
+        with open(REPO / "test/plots/dither_temperature_range.csv", newline="") as f:
+            for r in csv.DictReader(f):
+                self.assertLess(float(r["rms_dither_C"]) * 3, float(r["rms_nodither_C"]), msg=r["T_C"])
+                self.assertLess(float(r["max_dither_C"]), float(r["max_nodither_C"]) * 0.6 + 1e-9, msg=r["T_C"])
+
+    def test_the_limits_are_stated(self):
+        for phrase in ("modeled", "not measured", "resolution, not accuracy", "Not on the chip yet"):
+            self.assertIn(phrase, self.section)
 
 
 if __name__ == "__main__":

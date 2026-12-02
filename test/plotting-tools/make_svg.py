@@ -207,6 +207,34 @@ def main():
         xl="Input voltage (mV)",
     )
 
+    # ---- dithering seen as a temperature estimate (sim_dither_temperature) ----
+    for stem, csv_name, window in (
+        ("dither_temperature_estimate", "dither_temperature.csv", "25.0 to 25.5 C"),
+        ("dither_temperature_estimate_hot", "dither_temperature_hot.csv", "84 to 86 C"),
+    ):
+        lines(
+            stem,
+            f"Estimated vs true temperature, {window} (modeled NTC, N=64)",
+            "Estimated temperature (C)",
+            rows(PLOTS_DIR / csv_name),
+            "T_true_C",
+            [("Ideal", "T_true_C"), ("No dither", "T_nodither_C"), ("Dither + 64", "T_dither_C")],
+            xl="True (modeled) temperature (C)",
+        )
+    lines(
+        "dither_temperature_resolution",
+        "Temperature error over one ADC step vs temperature (modeled NTC)",
+        "Error (C)",
+        rows(PLOTS_DIR / "dither_temperature_range.csv"),
+        "T_C",
+        [
+            ("One ADC code", "C_per_code"),
+            ("RMS, no dither", "rms_nodither_C"),
+            ("RMS, dither + 64", "rms_dither_C"),
+        ],
+        xl="True (modeled) temperature (C)",
+    )
+
     # ---- transient / thermal / coupled models (sim_transient_supply, sim_thermal, sim_coupled) ----
     ir = rows(PLOTS_DIR / "inrush.csv")
     lines(

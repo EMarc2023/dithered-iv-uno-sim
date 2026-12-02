@@ -66,7 +66,7 @@
 | Spec | Requirements | Open tasks | Not implemented in the firmware or on hardware |
 |---|---|---|---|
 | `temperature-measurement` | 8 | 4 | build with PlatformIO, hardware check, millis wrap test, sleep |
-| `analog-sensing` | 8 | 6 | NTC in firmware, calibration tool and measurement, dither hardware, ADC characterisation |
+| `analog-sensing` | 8 | 7 | NTC in firmware, calibration tool and measurement, dither hardware, ADC characterisation |
 | `sampling-and-timing` | 7 | 5 | Timer1 tick and sleep in firmware, pass-time, clock and current measurements |
 | `avr-assembly-environment` | 7 | 4 | interrupt timing, upload to a board, more routines, automated break checks |
 | `verification-and-tooling` | 10 | 4 | hooks seen live, automated break checks, PlatformIO in CI, gnuplot run |

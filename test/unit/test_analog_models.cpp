@@ -79,6 +79,21 @@ TEST(ntc_temperature_inverts_resistance) {
 
 TEST(ntc_temperature_from_code_midscale_is_25c) { CHECK_NEAR(ntcTemperatureFromCode(512), 25.0, 1e-9); }
 
+TEST(ntc_temperature_from_counts_agrees_with_from_code_for_every_code) {
+  for (int n = 1; n <= 1022; n++) CHECK_NEAR(ntcTemperatureFromCounts(n), ntcTemperatureFromCode(n), 1e-12);
+}
+
+TEST(ntc_temperature_from_counts_is_the_exact_inverse_of_the_divider) {
+  for (int t = -10; t <= 120; t += 5) CHECK_NEAR(ntcTemperatureFromCounts(ntcDividerVoltage(t) / LSB), t, 1e-9);
+}
+
+TEST(ntc_temperature_from_counts_rises_with_counts_in_steps_finer_than_one_code) {
+  // Higher divider voltage means a lower NTC resistance, which means a higher temperature.
+  CHECK(ntcTemperatureFromCounts(512.5) > ntcTemperatureFromCounts(512.0));
+  const double half = ntcTemperatureFromCounts(512.5) - ntcTemperatureFromCounts(512.0);
+  CHECK(half > 0.0 && half < 0.05);
+}
+
 TEST(ntc_round_trip_through_adc_is_within_a_tenth_of_a_degree_from_0_to_50c) {
   for (int h = 0; h <= 100; h++) {
     const double t = h * 0.5;

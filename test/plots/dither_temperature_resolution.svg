@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="sans-serif" font-size="12">
+<rect width="800" height="480" fill="white"/>
+<text x="400.0" y="22" text-anchor="middle" font-size="15">Temperature error over one ADC step vs temperature (modeled NTC)</text>
+<text x="360.0" y="468" text-anchor="middle">True (modeled) temperature (C)</text>
+<text transform="translate(16,232.5) rotate(-90)" text-anchor="middle">Error (C)</text>
+<line x1="114.6" y1="40" x2="114.6" y2="425" stroke="#ddd"/><text x="114.6" y="441" text-anchor="middle">0</text>
+<line x1="560.8" y1="40" x2="560.8" y2="425" stroke="#ddd"/><text x="560.8" y="441" text-anchor="middle">100</text>
+<line x1="70" y1="409.3" x2="650" y2="409.3" stroke="#ddd"/><text x="64" y="413.3" text-anchor="end">0</text>
+<line x1="70" y1="63.3" x2="650" y2="63.3" stroke="#ddd"/><text x="64" y="67.3" text-anchor="end">1</text>
+<rect x="70" y="40" width="580" height="385" fill="none" stroke="black"/>
+<polyline points="70.0,362.0 114.6,373.2 159.2,378.4 203.8,379.5 248.5,377.5 293.1,372.3 337.7,363.4 382.3,349.8 426.9,330.2 471.5,302.7 516.2,264.9 560.8,213.9 605.4,146.2 650.0,57.5" fill="none" stroke="#1f77b4" stroke-width="1.6"/>
+<line x1="662" y1="50" x2="684" y2="50" stroke="#1f77b4" stroke-width="2"/><text x="690" y="54">One ADC code</text>
+<polyline points="70.0,395.7 114.6,398.9 159.2,400.4 203.8,400.7 248.5,400.1 293.1,398.6 337.7,396.0 382.3,392.2 426.9,386.5 471.5,378.4 516.2,367.4 560.8,353.2 605.4,332.9 650.0,307.7" fill="none" stroke="#d62728" stroke-width="1.6"/>
+<line x1="662" y1="68" x2="684" y2="68" stroke="#d62728" stroke-width="2"/><text x="690" y="72">RMS, no dither</text>
+<polyline points="70.0,406.5 114.6,407.0 159.2,407.5 203.8,407.5 248.5,407.4 293.1,407.0 337.7,406.3 382.3,405.8 426.9,404.0 471.5,402.5 516.2,400.2 560.8,397.6 605.4,392.1 650.0,387.7" fill="none" stroke="#2ca02c" stroke-width="1.6"/>
+<line x1="662" y1="86" x2="684" y2="86" stroke="#2ca02c" stroke-width="2"/><text x="690" y="90">RMS, dither + 64</text>
+</svg>

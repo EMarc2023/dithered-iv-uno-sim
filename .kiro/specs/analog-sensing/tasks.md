@@ -28,32 +28,41 @@
   - Evidence: `test/simulations/sim_coupled.cpp`, `test/plots/coupled.csv`.
   - _Requirements: 7.1, 7.2_
 
+- [x] 7. Show the dither effect in °C: estimated against true temperature, with an ideal line
+  - Evidence: `test/simulations/sim_dither_temperature.cpp`, `test/plots/dither_temperature.csv`, `test/plots/dither_temperature_hot.csv`, `test/plots/dither_temperature_range.csv`, `test/plots/dither_temperature_estimate.svg`, `test/plots/dither_temperature_estimate_hot.svg`, `test/plots/dither_temperature_resolution.svg`, `README.md` ("Why dithering matters for a temperature reading"), `test/unit/test_docs.py`, `test/unit/test_analog_models.cpp`. Modeled only.
+  - _Requirements: 5.5_
+
 ## Outstanding
 
-- [ ] 7. Read an NTC on A0 in the firmware and show it on the LCD (optional)
+- [ ] 8. Read an NTC on A0 in the firmware and show it on the LCD (optional)
   - Why open: not implemented, and not required for the DS18B20 build. Needs wiring (10 kΩ NTC and 10 kΩ fixed resistor), firmware, a mock for `analogRead`, and tests.
   - _Requirements: 1.4_
 
-- [ ] 8. Use the integer NTC routine from the firmware
+- [ ] 9. Use the integer NTC routine from the firmware
   - Why open: the routine is verified on the simulator only. It would be linked into a sketch (it follows the avr-gcc calling convention) after task 7.
   - _Requirements: 4.7_
 
-- [ ] 9. Write a tool that fits R25 and B (or Steinhart-Hart coefficients) from measured points
+- [ ] 10. Write a tool that fits R25 and B (or Steinhart-Hart coefficients) from measured points
   - Why open: the method is described in `README.md` and no code exists.
   - Done when: a script with a unit test recovers known constants from synthetic data.
   - _Requirements: 3.2_
 
-- [ ] 10. Calibrate a physical thermistor against a reference thermometer
+- [ ] 11. Calibrate a physical thermistor against a reference thermometer
   - Why open: no thermistor has been measured.
   - Done when: fitted constants and residual error are recorded.
   - _Requirements: 3.3_
 
-- [ ] 11. Build the dither network and measure its amplitude
+- [ ] 12. Build the dither network and measure its amplitude
   - Why open: the PWM, RC filter and summing resistor are only a harness assumption (128 OCR0A counts = 1 LSB).
   - Done when: the amplitude at the ADC input is measured and the dithered error is measured on a board.
   - _Requirements: 6.6_
 
-- [ ] 12. Measure the real ADC's transfer behavior, noise and offset
+- [ ] 13. Measure the real ADC's transfer behavior, noise and offset
   - Why open: simavr cannot settle round-to-nearest versus truncation, and the model is an ideal quantizer.
   - Done when: measured code transitions and noise are compared with the model and the difference is documented.
   - _Requirements: 8.1, 8.2_
+
+- [ ] 14. Convert a dithered 64-sample ADC reading to °C on the ATmega328P
+  - Why open: `adc_oversample.S` returns the sum (code × 64) and `ntc_lookup.S` takes a whole code. Interpolating between table entries with the 6 fractional bits is not written.
+  - Done when: an assembly routine matches a bit-exact C++ reference over a stated sweep on simavr, and its error against the floating-point model is recorded.
+  - _Requirements: 5.6_
