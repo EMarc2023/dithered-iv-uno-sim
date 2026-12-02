@@ -267,6 +267,7 @@ platformio.ini           PlatformIO build configuration for the Uno
 test/
   simulations/           Host simulations (C++) and the shared model headers they use
   plotting-tools/        Scripts that turn simulation CSVs into figures (make_svg.py, plots.gp)
+  assembly/              AVR assembly for the ATmega328P, run on simavr and checked against the C++ models
   plots/                 CSV data written by the simulations and the figures built from it
   unit/                  Unit tests (C++ and Python), including the documentation link check
   mock/                  Arduino library stand-ins for host builds of the firmware
@@ -275,7 +276,7 @@ pyproject.toml, uv.lock  Python dev tools and their pinned versions
 .github/workflows/       CI
 ```
 
-Each of the two code folders has its own README: [test/simulations/README.md](test/simulations/README.md) and [test/plotting-tools/README.md](test/plotting-tools/README.md).
+Each code folder has its own README: [test/simulations/README.md](test/simulations/README.md), [test/plotting-tools/README.md](test/plotting-tools/README.md) and [test/assembly/README.md](test/assembly/README.md).
 
 ## Prerequisites
 Tested on Ubuntu. Running the firmware simulations and tests needs these system packages. `make doctor` checks them and prints the install command for anything missing.
@@ -285,6 +286,7 @@ Tested on Ubuntu. Running the firmware simulations and tests needs these system 
 | Simulations and C++ tests | `g++` (C++17), `make` | `sudo apt install g++ make` |
 | Python scripts and tests | `python3` (3.10 or newer) | `sudo apt install python3` |
 | Lint (C++) | `cppcheck` | `sudo apt install cppcheck` |
+| AVR assembly tests | `avr-gcc`, `binutils-avr`, `avr-libc`, `simavr`, `libsimavr-dev` | `sudo apt install gcc-avr binutils-avr avr-libc simavr libsimavr-dev` |
 | Python environment | `uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` (or `pipx install uv`) |
 | Lint and format | `ruff`, `clang-format`, `clang-tidy` | Installed into `.venv` by `make setup`. Versions are pinned in `uv.lock`. |
 | Uploading to the board | PlatformIO (`pio`) | See "Build and upload". Not needed for the simulations or tests. |
@@ -292,7 +294,7 @@ Tested on Ubuntu. Running the firmware simulations and tests needs these system 
 
 One-time setup from the repository root:
 
-    sudo apt install g++ make python3 cppcheck
+    sudo apt install g++ make python3 cppcheck gcc-avr binutils-avr avr-libc simavr libsimavr-dev
     make setup
     make doctor
 
@@ -306,8 +308,10 @@ Run from the repository root.
 | `make test` | Runs everything below. |
 | `make test-cpp` | Builds and runs every C++ unit test in `test/unit/` (firmware logic, firmware against mocks, and the shared simulation models). |
 | `make test-sims` | Reruns every `test/simulations/sim_*.cpp` simulation in a scratch folder and fails if any CSV it writes differs from the committed one in `test/plots/`. About 5 s. |
+| `make test-tables` | Fails if the generated NTC table files in `test/assembly/` differ from what the generator writes now. `make tables` regenerates them. |
+| `make test-asm` | Assembles the AVR routine in `test/assembly/`, runs every ADC code on a simulated ATmega328P (simavr) and requires the same result as the C++ reference. |
 | `make test-py` | Runs the Python tests (`test/unit/test_make_svg.py`). |
-| `make lint` | Runs clang-tidy and cppcheck on `src/`, `test/simulations/` and `test/unit/`, and ruff on `test/`. |
+| `make lint` | Runs clang-tidy and cppcheck on `src/`, `test/simulations/`, `test/assembly/` and `test/unit/`, and ruff on `test/`. |
 | `make format-check` | Fails if any C++ or Python file needs reformatting. `make format` fixes them. |
 
 To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv lock`, and commit `uv.lock`.
@@ -324,6 +328,7 @@ To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv 
 | `battery_model.h` | Duty-cycle average current and battery life | `sim_battery` |
 | `sampling_model.h` | Polling vs Timer1-flag sampling on a fake clock | `sim_sampling` |
 
+- `test/assembly/` holds AVR assembly programs that run on simavr and are checked against the C++ models. The first is an integer NTC lookup, which matches its C++ reference for all 1024 ADC codes and stays within 0.07 °C of the floating point model between -10 and 50 °C. See [test/assembly/README.md](test/assembly/README.md).
 - The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.
 - Changing a model or an assumption changes the simulation output, and `make test-sims` then fails until the CSVs in `test/plots/` are regenerated and committed on purpose (see the commands below, then `make_svg.py`).
 - The `main()` of each `sim_*.cpp` (printing and CSV writing) is checked by the CSV comparison only, not by unit tests.

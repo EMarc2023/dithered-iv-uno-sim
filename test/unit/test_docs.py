@@ -12,7 +12,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SKIP_DIRS = {".git", ".venv", "build", ".ruff_cache", "__pycache__", ".pio", "node_modules"}
-FILE_EXTENSIONS = ("cpp", "h", "py", "gp", "csv", "svg", "png", "md", "ini", "toml", "yml", "lock", "txt")
+FILE_EXTENSIONS = ("cpp", "h", "py", "gp", "csv", "svg", "png", "md", "ini", "toml", "yml", "lock", "txt", "S", "inc")
 
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
 BACKTICK = re.compile(r"`([^`\n]+)`")
@@ -56,6 +56,7 @@ class TestMarkdownReferences(unittest.TestCase):
         self.assertIn("README.md", names)
         self.assertIn("test/simulations/README.md", names)
         self.assertIn("test/plotting-tools/README.md", names)
+        self.assertIn("test/assembly/README.md", names)
 
     def test_markdown_links_resolve(self):
         problems = []
@@ -95,6 +96,10 @@ class TestFolderReadmesCoverTheirFolders(unittest.TestCase):
     def test_simulations_readme_lists_every_source_file(self):
         self.check("test/simulations", "*.cpp")
         self.check("test/simulations", "*.h")
+
+    def test_assembly_readme_lists_every_file(self):
+        for pattern in ("*.S", "*.cpp", "*.h", "*.inc"):
+            self.check("test/assembly", pattern)
 
     def test_plotting_tools_readme_lists_every_tool(self):
         self.check("test/plotting-tools", "*.py")

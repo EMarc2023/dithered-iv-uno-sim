@@ -17,4 +17,4 @@ Checks: >
   -misc-use-internal-linkage,
   -misc-const-correctness
 WarningsAsErrors: '*'
-HeaderFilterRegex: '(src/|test/unit/|test/simulations/[a-z_]+\.h$)'
+HeaderFilterRegex: '(src/|test/unit/|test/simulations/[a-z_]+\.h$|test/assembly/ntc_fixed\.h$)'
