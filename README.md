@@ -2,6 +2,8 @@
 
 Reads room temperature once per second and shows it in °C and °F on a 16x2 I2C LCD and over serial (9600 baud).
 
+The sensor is a DS18B20, a digital temperature sensor with an internal 12-bit ADC. It digitizes the temperature itself and sends the value to the Uno over 1-Wire. The Uno's own ADC is not used. The thermistor (NTC) path is an optional analog alternative that is simulated only. See "Optional analog path: NTC thermistor" below.
+
 ## Result: with vs without dither
 ![ADC transfer characteristic, zoom: no dither gives a staircase, dithered 64-sample average follows the ideal line](test/plots/dither_transfer.svg)
 
@@ -179,6 +181,45 @@ The ultimate energy source is mains AC (the wall outlet). The step-down and rect
 - Measuring mains is a different use case, and there a step-down/isolation stage does sit before the ADC: a voltage transformer module (e.g. ZMPT101B) or a current transformer clamp, with a burden resistor, a DC bias to mid-rail (about 2.5 V), and an anti-alias filter.
 - **Warning:** never connect mains directly to the Uno or this circuit. Mains work needs certified isolated modules and proper safety care.
 
+## Optional analog path: NTC thermistor (modeled, not built)
+This is not what the firmware does. It describes what an NTC thermistor build would do, using the model in `test/sim_analog.cpp`.
+
+Signal chain:
+
+    ambient temperature -> NTC resistance R(T) -> divider current I -> voltage at A0 -> Uno 10-bit ADC -> counts -> firmware converts to °C -> LCD
+
+1. The air temperature changes the NTC's resistance (it falls as temperature rises). The thermistor's thermal mass adds lag.
+2. The NTC sits in a divider, 5 V -- NTC -- A0 -- 10 kΩ -- GND. One current flows through both resistors: I = 5 V / (R_ntc + 10 kΩ).
+3. The voltage at A0 is the drop across the fixed resistor: V = I × 10 kΩ = 5 V × 10k / (10k + R_ntc). It rises with temperature.
+4. The ADC turns V into counts = round(V / 5 V × 1024), clamped to 0-1023. One count is 4.88 mV.
+5. The firmware inverts the chain: V = counts × 5 / 1024, R_ntc = 10k × (5 − V) / V, then T = 1 / (1/298.15 + ln(R_ntc / 10k) / B) − 273.15, with B = 3950 and 10 kΩ at 25 °C (beta model).
+6. The Uno writes the result to the LCD over I2C, as it does now. The LCD only sees digital data.
+
+The microcontroller measures voltage, not current. The current is not sensed. It follows from the resistances and sets the voltage.
+
+### NTC calibration curve (current and voltage to temperature)
+Modeled values, 10 kΩ NTC (B = 3950), 10 kΩ fixed, 5 V, 10-bit ADC:
+
+| T (°C) | R_ntc (Ω) | I (µA) | V at A0 (V) | ADC counts | Recovered T (°C) |
+|---|---|---|---|---|---|
+| -10 | 58246 | 73.3 | 0.733 | 150 | -10.01 |
+| 0 | 33621 | 114.6 | 1.146 | 235 | 0.03 |
+| 10 | 20175 | 165.7 | 1.657 | 339 | 9.97 |
+| 20 | 12535 | 221.9 | 2.219 | 454 | 19.97 |
+| 25 | 10000 | 250.0 | 2.500 | 512 | 25.00 |
+| 30 | 8037 | 277.2 | 2.772 | 568 | 30.03 |
+| 40 | 5302 | 326.8 | 3.268 | 669 | 39.98 |
+| 50 | 3588 | 368.0 | 3.680 | 754 | 50.05 |
+
+![NTC divider current vs temperature](test/plots/ntc_current.svg)
+
+![NTC calibration curve: temperature vs voltage at A0](test/plots/ntc_calibration.svg)
+
+- The curve is nonlinear. The slope is about 0.047 V/°C near 0 °C and about 0.037 V/°C near 50 °C in this divider, so one count is about 0.10 °C at 0 °C and 0.13 °C at 50 °C. The quantization error stays within about 0.06 °C from -10 to 50 °C.
+- The curve comes from the beta model, not from measurements. A real part differs by its tolerance. For a real build, calibrate against a reference thermometer (for example the DS18B20) at two or more temperatures and fit R25 and B, or use the Steinhart-Hart equation with three points.
+- Current is about 73-368 µA over this range, so the power in the NTC (I² × R) is about 0.3-0.6 mW, which heats a small bead measurably. The model ignores this here. The coupled model estimates it separately.
+- Regenerate: `./sim_analog` writes `plots/analog.csv` (columns `ntc_R_ohm`, `ntc_I_uA`, `ntc_V`, `ntc_cnt`, `ntc_T_rec_C`), then `python3 make_svg.py`.
+
 ## Commands: what to run to generate or regenerate what
 Run every simulation and plot command from the `test/` folder, not the project root. The sims open `plots/...` and `../src/main.cpp` by relative path, so running `g++` or `./sim_*` from another folder fails.
 
@@ -196,7 +237,7 @@ Run every simulation and plot command from the `test/` folder, not the project r
 | `g++ -std=c++17 -Wall -o sim_timer sim_timer.cpp && ./sim_timer` | `plots/timer.csv`, `plots/timer_sweep.csv` | Timer1/Timer2 compare-value arithmetic. Pure arithmetic, no `main.cpp`, no mocks. |
 | `g++ -std=c++17 -Wall -o sim_sampling sim_sampling.cpp && ./sim_sampling` | `plots/sampling.csv`, `plots/sampling_hist.csv` | Polling vs Timer1-flag sampling with a fake clock and seeded loop() pass times. No `main.cpp`, no mocks. |
 | `g++ -std=c++17 -Wall -o sim_battery sim_battery.cpp && ./sim_battery` | `plots/battery.csv` | Duty-cycle battery life estimate (assumed currents, 2000 mAh). Pure arithmetic, no `main.cpp`, no mocks. |
-| `python3 make_svg.py` | `plots/analog_voltage.svg`, `analog_counts.svg`, `analog_error.svg`, `supply_current.svg`, `supply_power.svg`, `dither_transfer.svg`, `dither_error.svg`, `dither_compare.svg`, `inrush_voltage.svg`, `inrush_current.svg`, `loadstep_dip.svg`, `loadstep_peak.svg`, `loadstep_settle.svg`, `thermal_step.svg`, `thermal_lag.svg`, `thermal_selfheat.svg`, `coupled_rail.svg`, `coupled_tmp36_stack.svg`, `coupled_total.svg`, `timer_error.svg`, `timer_reach.svg`, `sampling_interval.svg`, `sampling_drift.svg`, `sampling_hist.svg`, `battery_life.svg`, `battery_life_log.svg` | Standard library only. Only reads the CSVs, so the CSVs must already exist. |
+| `python3 make_svg.py` | `plots/analog_voltage.svg`, `analog_counts.svg`, `analog_error.svg`, `ntc_current.svg`, `ntc_calibration.svg`, `supply_current.svg`, `supply_power.svg`, `dither_transfer.svg`, `dither_error.svg`, `dither_compare.svg`, `inrush_voltage.svg`, `inrush_current.svg`, `loadstep_dip.svg`, `loadstep_peak.svg`, `loadstep_settle.svg`, `thermal_step.svg`, `thermal_lag.svg`, `thermal_selfheat.svg`, `coupled_rail.svg`, `coupled_tmp36_stack.svg`, `coupled_total.svg`, `timer_error.svg`, `timer_reach.svg`, `sampling_interval.svg`, `sampling_drift.svg`, `sampling_hist.svg`, `battery_life.svg`, `battery_life_log.svg` | Standard library only. Only reads the CSVs, so the CSVs must already exist. |
 | `gnuplot plots.gp` | PNG versions of the analog and supply plots in `plots/` | Optional. Needs gnuplot (`sudo dnf install gnuplot` or `yum install gnuplot` on Amazon Linux/RHEL). Not run yet. Does not cover the dither, transient, thermal or coupled plots. |
 | `pio run -t upload`, `pio device monitor` | Firmware upload and serial monitor | Run from the project root. See "Build and upload". |
 

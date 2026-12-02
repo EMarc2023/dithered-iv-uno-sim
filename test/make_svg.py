@@ -92,6 +92,11 @@ for key, title, yl, cols in [
     ("analog_error", "Quantization error vs temperature (modeled)", "Recovered - true (C)", ("tmp36_err_C", "lm35_err_C", "ntc_err_C")),
 ]:
     lines(key, title, yl, a, "T_C", list(zip(["TMP36", "LM35", "NTC 10k"], cols)))
+lines("ntc_current", "NTC divider current vs temperature (modeled)", "Current (uA)", a, "T_C", [("NTC 10k", "ntc_I_uA")])
+# Calibration curve: recovered temperature against the voltage at A0 (the table the firmware would use)
+a_sorted = sorted(a, key=lambda r: float(r["ntc_V"]))
+lines("ntc_calibration", "NTC calibration curve: temperature vs A0 voltage (modeled)", "Temperature (C)", a_sorted, "ntc_V",
+      [("True T", "T_C")], xl="Voltage at A0 (V)")
 sp = rows("plots/supply.csv")
 bars("supply_current", "5 V rail current per case (modeled)", "Current (mA)", sp, "I_mA", "#3b7dd8")
 bars("supply_power", "Power at board rail per case (modeled)", "Power (mW)", sp, "P_mW", "#d8693b")

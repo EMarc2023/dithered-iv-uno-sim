@@ -36,12 +36,12 @@ int main() {
   std::filesystem::create_directories("plots");
   FILE *f = fopen("plots/analog.csv", "w");
   if (!f) { perror("plots/analog.csv"); return 1; }
-  fprintf(f, "T_C,tmp36_V,tmp36_cnt,tmp36_err_C,lm35_V,lm35_cnt,lm35_err_C,ntc_V,ntc_cnt,ntc_err_C\n");
+  fprintf(f, "T_C,tmp36_V,tmp36_cnt,tmp36_err_C,lm35_V,lm35_cnt,lm35_err_C,ntc_V,ntc_cnt,ntc_err_C,ntc_R_ohm,ntc_I_uA,ntc_T_rec_C\n");
   for (int h = -20; h <= 100; h++) {
-    double t = h * 0.5, vt = 0.5 + 0.01 * t, vl = 0.01 * t, vn = ntcV(t);
+    double t = h * 0.5, vt = 0.5 + 0.01 * t, vl = 0.01 * t, vn = ntcV(t), rn = ntcR(t), in = VREF / (rn + R_FIXED);
     int ct = adc(vt), cl = adc(vl), cn = adc(vn);
     double tt = (ct * VREF / 1024.0 - 0.5) / 0.01, tl = cl * VREF / 1024.0 / 0.01, tn = ntcT(cn);
-    fprintf(f, "%.1f,%.5f,%d,%.4f,%.5f,%d,%.4f,%.5f,%d,%.4f\n", t, vt, ct, tt - t, vl, cl, tl - t, vn, cn, tn - t);
+    fprintf(f, "%.1f,%.5f,%d,%.4f,%.5f,%d,%.4f,%.5f,%d,%.4f,%.1f,%.3f,%.3f\n", t, vt, ct, tt - t, vl, cl, tl - t, vn, cn, tn - t, rn, in * 1e6, tn);
   }
   fclose(f);
   printf("\nWrote plots/analog.csv (0.5 C steps)\n");
