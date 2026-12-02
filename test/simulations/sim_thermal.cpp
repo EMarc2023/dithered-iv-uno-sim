@@ -92,9 +92,9 @@ int main() {
       "R_th.)\n\n",
       T_HOT - T_START);
 
-  FILE *f = fopen("plots/thermal.csv", "w");
+  FILE *f = fopen("../plots/thermal.csv", "w");
   if (!f) {
-    perror("plots/thermal.csv");
+    perror("../plots/thermal.csv");
     return 1;
   }
   fprintf(f, "t_s,T_air_C,bare_C,probe_C,bare_noSH_C,probe_noSH_C,lag_bare_C,lag_probe_C,sh_bare_C,sh_probe_C\n");
@@ -119,5 +119,5 @@ int main() {
   printf(
       "Final reading error at t = %.0f s: bare %+.3f C, probe %+.3f C (self-heating at the end-of-conversion sample)\n",
       T_END, endB, endP);
-  printf("Wrote plots/thermal.csv\n");
+  printf("Wrote ../plots/thermal.csv\n");
 }

@@ -54,9 +54,9 @@ int main() {
   printf(
       "         |   mA      hours   days |   mA      hours   days |   mA      hours   days |   mA      hours   days\n");
 
-  FILE *csv = fopen("plots/battery.csv", "w");
+  FILE *csv = fopen("../plots/battery.csv", "w");
   if (!csv) {
-    perror("plots/battery.csv");
+    perror("../plots/battery.csv");
     return 1;
   }
   fprintf(csv,
@@ -79,6 +79,6 @@ int main() {
     }
   }
   fclose(csv);
-  printf("\nwrote plots/battery.csv\n");
+  printf("\nwrote ../plots/battery.csv\n");
   return 0;
 }

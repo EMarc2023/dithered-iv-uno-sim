@@ -1,5 +1,5 @@
-// Unit tests for test/timer_model.h (AVR timer compare-value search).
-#include "../timer_model.h"
+// Unit tests for test/simulations/timer_model.h (AVR timer compare-value search).
+#include "../simulations/timer_model.h"
 
 #include <cmath>
 #include <vector>

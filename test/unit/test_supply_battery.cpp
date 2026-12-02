@@ -1,6 +1,6 @@
-// Unit tests for test/supply_model.h and test/battery_model.h.
-#include "../battery_model.h"
-#include "../supply_model.h"
+// Unit tests for test/simulations/supply_model.h and test/simulations/battery_model.h.
+#include "../simulations/battery_model.h"
+#include "../simulations/supply_model.h"
 
 #include <cmath>
 

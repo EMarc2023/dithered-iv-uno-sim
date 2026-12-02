@@ -1,5 +1,5 @@
-// Unit tests for test/analog_models.h: ADC, NTC divider, TMP36/LM35, DS18B20 quantization, dither.
-#include "../analog_models.h"
+// Unit tests for test/simulations/analog_models.h: ADC, NTC divider, TMP36/LM35, DS18B20 quantization, dither.
+#include "../simulations/analog_models.h"
 
 #include <cmath>
 

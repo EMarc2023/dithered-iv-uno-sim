@@ -1,5 +1,5 @@
-// Unit tests for test/sampling_model.h (polling vs Timer1-flag sampling on a fake clock).
-#include "../sampling_model.h"
+// Unit tests for test/simulations/sampling_model.h (polling vs Timer1-flag sampling on a fake clock).
+#include "../simulations/sampling_model.h"
 
 #include <cmath>
 #include <vector>

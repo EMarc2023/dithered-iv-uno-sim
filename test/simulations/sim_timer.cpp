@@ -35,10 +35,10 @@ int main() {
   printf("%-15s | %-34s | %-34s\n", "target", "Timer1 (best)", "Timer2 (best)");
   printf("%-15s | %5s %6s %12s %9s | %5s %6s %12s %9s\n", "", "presc", "OCR1A", "period (ms)", "err ppm", "presc",
          "OCR2A", "period (ms)", "err ppm");
-  std::filesystem::create_directories("plots");
-  FILE *f = fopen("plots/timer.csv", "w");
+  std::filesystem::create_directories("../plots");
+  FILE *f = fopen("../plots/timer.csv", "w");
   if (!f) {
-    perror("plots/timer.csv");
+    perror("../plots/timer.csv");
     return 1;
   }
   fprintf(f,
@@ -68,9 +68,9 @@ int main() {
          c333, (20831.0 / c333 - 1) * 1e6);
 
   // Sweep for the plot: log-spaced targets, best period reachable by each timer
-  FILE *g = fopen("plots/timer_sweep.csv", "w");
+  FILE *g = fopen("../plots/timer_sweep.csv", "w");
   if (!g) {
-    perror("plots/timer_sweep.csv");
+    perror("../plots/timer_sweep.csv");
     return 1;
   }
   fprintf(g, "log10_target_s,log10_t1_period_s,log10_t2_period_s,t1_abs_err_ppm,t2_abs_err_ppm\n");
@@ -81,6 +81,6 @@ int main() {
             std::fabs(a.err_ppm), std::fabs(c.err_ppm));
   }
   fclose(g);
-  printf("\nWrote plots/timer.csv and plots/timer_sweep.csv\n");
+  printf("\nWrote ../plots/timer.csv and ../plots/timer_sweep.csv\n");
   return (ok1 && ok2) ? 0 : 1;
 }

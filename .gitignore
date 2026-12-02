@@ -1,14 +1,14 @@
 # Compiled host simulations (rebuild with the commands in README.md)
-/test/sim
-/test/sim_analog
-/test/sim_battery
-/test/sim_coupled
-/test/sim_dither
-/test/sim_sampling
-/test/sim_supply
-/test/sim_thermal
-/test/sim_timer
-/test/sim_transient_supply
+/test/simulations/sim
+/test/simulations/sim_analog
+/test/simulations/sim_battery
+/test/simulations/sim_coupled
+/test/simulations/sim_dither
+/test/simulations/sim_sampling
+/test/simulations/sim_supply
+/test/simulations/sim_thermal
+/test/simulations/sim_timer
+/test/simulations/sim_transient_supply
 
 # PlatformIO build output
 .pio/

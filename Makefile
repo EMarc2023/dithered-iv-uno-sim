@@ -12,17 +12,17 @@ BUILD    := build
 CPP_TEST_SRCS := $(wildcard test/unit/test_*.cpp)
 CPP_TESTS     := $(basename $(notdir $(CPP_TEST_SRCS)))
 
-# Host simulations: test/sim_*.cpp (sim.cpp, the firmware table, is covered by test_firmware).
-SIMS := $(patsubst test/sim_%.cpp,%,$(wildcard test/sim_*.cpp))
+# Host simulations: test/simulations/sim_*.cpp (sim.cpp, the firmware table, is covered by test_firmware).
+SIMS := $(patsubst test/simulations/sim_%.cpp,%,$(wildcard test/simulations/sim_*.cpp))
 
 # Shared model headers and the firmware sources that tests depend on.
-MODEL_HEADERS := $(filter-out test/mock/%,$(wildcard test/*.h))
+MODEL_HEADERS := $(wildcard test/simulations/*.h)
 FIRMWARE_SRCS := src/main.cpp src/temperature.h $(wildcard test/mock/*.h)
 
-CPP_FORMAT := $(wildcard src/*.cpp src/*.h test/*.cpp test/*.h test/mock/*.h test/unit/*.cpp test/unit/*.h)
+CPP_FORMAT := $(wildcard src/*.cpp src/*.h test/simulations/*.cpp test/simulations/*.h test/mock/*.h test/unit/*.cpp test/unit/*.h)
 # clang-tidy needs the Arduino mocks only for files that include src/main.cpp.
-TIDY_MOCK  := src/main.cpp test/sim.cpp test/unit/test_firmware.cpp
-TIDY_PLAIN := $(filter-out $(TIDY_MOCK),$(wildcard test/sim_*.cpp test/unit/test_*.cpp))
+TIDY_MOCK  := src/main.cpp test/simulations/sim.cpp test/unit/test_firmware.cpp
+TIDY_PLAIN := $(filter-out $(TIDY_MOCK),$(wildcard test/simulations/sim_*.cpp test/unit/test_*.cpp))
 PY_FILES   := test
 
 .PHONY: help setup doctor test test-cpp test-sims test-py lint lint-cpp lint-py format format-check clean
@@ -67,14 +67,15 @@ $(BUILD)/test_%: test/unit/test_%.cpp test/unit/check.h $(MODEL_HEADERS) $(FIRMW
 
 # Regression check for the simulations: run each one in a scratch folder and require that the CSVs it writes
 # are byte-identical to the committed ones in test/plots/. A simulation also fails if its own checks fail.
-$(BUILD)/sim_%: test/sim_%.cpp $(MODEL_HEADERS)
+# The simulations write to ../plots, so the scratch folder mirrors the repo: simrun/simulations and simrun/plots.
+$(BUILD)/sim_%: test/simulations/sim_%.cpp $(MODEL_HEADERS)
 	@mkdir -p $(BUILD)
 	$(CXX) -O2 -std=c++17 -Wall -Wextra -o $@ $<
 
 test-sims: $(addprefix $(BUILD)/sim_,$(SIMS))
 	@echo "== simulations: $(SIMS)"
-	@rm -rf $(BUILD)/simrun && mkdir -p $(BUILD)/simrun/plots
-	@set -e; cd $(BUILD)/simrun; for s in $(SIMS); do ../sim_$$s > /dev/null; done
+	@rm -rf $(BUILD)/simrun && mkdir -p $(BUILD)/simrun/simulations $(BUILD)/simrun/plots
+	@set -e; cd $(BUILD)/simrun/simulations; for s in $(SIMS); do ../../sim_$$s > /dev/null; done
 	@set -e; for f in $(BUILD)/simrun/plots/*.csv; do \
 		cmp -s $$f test/plots/$$(basename $$f) || { echo "STALE: test/plots/$$(basename $$f) differs from the simulation output"; exit 1; }; \
 	done; echo "all simulation CSVs match test/plots/"
@@ -90,7 +91,7 @@ lint-cpp:
 	clang-tidy --quiet $(TIDY_MOCK) -- -std=c++17 -Itest/mock
 	clang-tidy --quiet $(TIDY_PLAIN) -- -std=c++17
 	cppcheck --enable=warning,style,performance,portability --inline-suppr --std=c++17 -Itest/mock \
-		--suppress='*:test/mock/*' --suppress=useStlAlgorithm --error-exitcode=1 -q src test/*.cpp test/unit
+		--suppress='*:test/mock/*' --suppress=useStlAlgorithm --error-exitcode=1 -q src test/simulations test/unit
 
 lint-py:
 	ruff check $(PY_FILES)

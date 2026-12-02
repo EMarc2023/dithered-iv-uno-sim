@@ -32,11 +32,11 @@ int main() {
            tt - t, vl, cl, tl, tl - t, vn, in * 1e6, cn, tn, tn - t);
   }
 
-  // Fine sweep (0.5 C) for plots. Run from test/; writes plots/analog.csv.
-  std::filesystem::create_directories("plots");
-  FILE *f = fopen("plots/analog.csv", "w");
+  // Fine sweep (0.5 C) for plots. Run from test/simulations/; writes ../plots/analog.csv.
+  std::filesystem::create_directories("../plots");
+  FILE *f = fopen("../plots/analog.csv", "w");
   if (!f) {
-    perror("plots/analog.csv");
+    perror("../plots/analog.csv");
     return 1;
   }
   fprintf(f,
@@ -52,5 +52,5 @@ int main() {
             cn, tn - t, rn, in * 1e6, tn);
   }
   fclose(f);
-  printf("\nWrote plots/analog.csv (0.5 C steps)\n");
+  printf("\nWrote ../plots/analog.csv (0.5 C steps)\n");
 }

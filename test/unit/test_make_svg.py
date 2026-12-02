@@ -1,4 +1,4 @@
-"""Unit tests for test/make_svg.py and for the SVG files the README references. Standard library only."""
+"""Unit tests for test/plotting-tools/make_svg.py and for the SVG files the README references. Standard library only."""
 
 import itertools
 import os
@@ -12,27 +12,34 @@ from pathlib import Path
 from typing import ClassVar
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "test"))
+sys.path.insert(0, str(REPO / "test" / "plotting-tools"))
 import make_svg  # noqa: E402
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
 
 class InTempDir(unittest.TestCase):
-    """Run each test in a fresh temp directory that has an empty plots/ folder, so no repo file is touched."""
+    """Point make_svg.PLOTS_DIR at an empty temp folder and run in a temp working directory.
+
+    No repo file is touched, and the tests do not depend on the working directory.
+    """
 
     def setUp(self):
-        self._old = os.getcwd()
+        self._old_cwd = os.getcwd()
+        self._old_plots = make_svg.PLOTS_DIR
         self._tmp = tempfile.TemporaryDirectory()
         os.chdir(self._tmp.name)
-        os.mkdir("plots")
+        self.plots = Path(self._tmp.name) / "plots"
+        self.plots.mkdir()
+        make_svg.PLOTS_DIR = self.plots
 
     def tearDown(self):
-        os.chdir(self._old)
+        make_svg.PLOTS_DIR = self._old_plots
+        os.chdir(self._old_cwd)
         self._tmp.cleanup()
 
     def read_svg(self, name):
-        return ET.parse(f"plots/{name}.svg").getroot()
+        return ET.parse(self.plots / f"{name}.svg").getroot()
 
 
 class TestRows(InTempDir):
@@ -110,7 +117,7 @@ class TestLines(InTempDir):
     def test_constant_series_does_not_divide_by_zero(self):
         data = [{"x": "0", "a": "2"}, {"x": "1", "a": "2"}]
         make_svg.lines("flat", "T", "Y", data, "x", [("A", "a")])
-        self.assertTrue(Path("plots/flat.svg").exists())
+        self.assertTrue((self.plots / "flat.svg").exists())
 
     def test_points_stay_inside_the_plot_area(self):
         make_svg.lines("t", "T", "Y", self.DATA, "x", [("A", "a")])
@@ -146,43 +153,44 @@ class TestGroupedBars(InTempDir):
 class TestSave(InTempDir):
     def test_save_closes_svg(self):
         make_svg.save("s", ['<svg xmlns="http://www.w3.org/2000/svg">'])
-        self.assertTrue(Path("plots/s.svg").read_text().rstrip().endswith("</svg>"))
+        self.assertTrue((self.plots / "s.svg").read_text().rstrip().endswith("</svg>"))
         self.read_svg("s")  # parses as XML
 
 
-class TestEndToEnd(unittest.TestCase):
-    """Run main() on the committed CSVs and check every SVG is produced and well formed."""
+class TestEndToEnd(InTempDir):
+    """Run main() on copies of the committed CSVs and check every SVG is produced and well formed."""
+
+    def setUp(self):
+        super().setUp()
+        for csv_file in (REPO / "test" / "plots").glob("*.csv"):
+            shutil.copy(csv_file, self.plots)
+
+    def test_default_plots_dir_is_test_plots(self):
+        make_svg.PLOTS_DIR = self._old_plots
+        self.assertEqual(self._old_plots, REPO / "test" / "plots")
 
     def test_main_generates_valid_svgs(self):
-        old = os.getcwd()
-        with tempfile.TemporaryDirectory() as tmp:
-            shutil.copytree(REPO / "test" / "plots", Path(tmp) / "plots", ignore=shutil.ignore_patterns("*.svg"))
-            os.chdir(tmp)
-            try:
-                make_svg.main()
-                svgs = sorted(Path("plots").glob("*.svg"))
-                self.assertGreaterEqual(len(svgs), 28)
-                for svg in svgs:
-                    root = ET.parse(svg).getroot()
-                    self.assertEqual(root.tag, f"{SVG_NS}svg", svg.name)
-                    self.assertIn("<rect", svg.read_text())
-            finally:
-                os.chdir(old)
+        make_svg.main()
+        svgs = sorted(self.plots.glob("*.svg"))
+        self.assertGreaterEqual(len(svgs), 28)
+        for svg in svgs:
+            root = ET.parse(svg).getroot()
+            self.assertEqual(root.tag, f"{SVG_NS}svg", svg.name)
+            self.assertIn("<rect", svg.read_text())
 
     def test_generated_svgs_match_committed_svgs(self):
         """The committed plots must be what make_svg.py produces from the committed CSVs."""
-        old = os.getcwd()
-        with tempfile.TemporaryDirectory() as tmp:
-            shutil.copytree(REPO / "test" / "plots", Path(tmp) / "plots", ignore=shutil.ignore_patterns("*.svg"))
-            os.chdir(tmp)
-            try:
-                make_svg.main()
-                for svg in Path("plots").glob("*.svg"):
-                    committed = REPO / "test" / "plots" / svg.name
-                    self.assertTrue(committed.is_file(), f"{svg.name} is not committed")
-                    self.assertEqual(svg.read_text(), committed.read_text(), f"{svg.name} is stale")
-            finally:
-                os.chdir(old)
+        make_svg.main()
+        for svg in self.plots.glob("*.svg"):
+            committed = REPO / "test" / "plots" / svg.name
+            self.assertTrue(committed.is_file(), f"{svg.name} is not committed")
+            self.assertEqual(svg.read_text(), committed.read_text(), f"{svg.name} is stale")
+
+    def test_every_committed_svg_is_still_generated(self):
+        make_svg.main()
+        generated = {p.name for p in self.plots.glob("*.svg")}
+        committed = {p.name for p in (REPO / "test" / "plots").glob("*.svg")}
+        self.assertEqual(committed - generated, set(), "committed SVGs that make_svg.py no longer produces")
 
 
 class TestCommittedPlots(unittest.TestCase):

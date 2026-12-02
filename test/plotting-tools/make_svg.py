@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Make SVG plots from plots/*.csv (stdlib only). Run from test/ after the sims."""
+"""Make SVG plots from ../plots/*.csv (stdlib only). Run after the simulations; works from any directory."""
 
 import csv
 import math
+from pathlib import Path
 
 W, H, L, R, T, B = 800, 480, 70, 150, 40, 55
+# CSV inputs and SVG outputs both live in test/plots/, next to this folder. Tests point this elsewhere.
+PLOTS_DIR = Path(__file__).resolve().parents[1] / "plots"
 COL = ["#1f77b4", "#d62728", "#2ca02c", "#ff7f0e", "#9467bd", "#7f7f7f"]
 
 
@@ -95,9 +98,10 @@ def bars(name, title, yl, data, col, color, xl="Case number (see sim_supply tabl
 
 def save(name, s):
     s.append("</svg>")
-    with open(f"plots/{name}.svg", "w") as f:
+    path = PLOTS_DIR / f"{name}.svg"
+    with open(path, "w") as f:
         f.write("\n".join(s) + "\n")
-    print("wrote", f"plots/{name}.svg")
+    print("wrote", path)
 
 
 def grouped_bars(name, title, xl, yl, data, xcol, series):
@@ -125,7 +129,7 @@ def grouped_bars(name, title, xl, yl, data, xcol, series):
 
 
 def main():
-    a = rows("plots/analog.csv")
+    a = rows(PLOTS_DIR / "analog.csv")
     for key, title, yl, cols in [
         (
             "analog_voltage",
@@ -166,11 +170,11 @@ def main():
         [("True T", "T_C")],
         xl="Voltage at A0 (V)",
     )
-    sp = rows("plots/supply.csv")
+    sp = rows(PLOTS_DIR / "supply.csv")
     bars("supply_current", "5 V rail current per case (modeled)", "Current (mA)", sp, "I_mA", "#3b7dd8")
     bars("supply_power", "Power at board rail per case (modeled)", "Power (mW)", sp, "P_mW", "#d8693b")
 
-    d = rows("plots/dither.csv")
+    d = rows(PLOTS_DIR / "dither.csv")
     lines(
         "dither_transfer",
         "ADC transfer characteristic, zoom (modeled, N=64)",
@@ -204,7 +208,7 @@ def main():
     )
 
     # ---- transient / thermal / coupled models (sim_transient_supply, sim_thermal, sim_coupled) ----
-    ir = rows("plots/inrush.csv")
+    ir = rows(PLOTS_DIR / "inrush.csv")
     lines(
         "inrush_voltage",
         "Power-up: board rail voltage (modeled RLC)",
@@ -223,7 +227,7 @@ def main():
         [("No load", "i_noload_mA"), ("With load", "i_load_mA")],
         xl="Time (us)",
     )
-    ls = rows("plots/loadstep.csv")
+    ls = rows(PLOTS_DIR / "loadstep.csv")
     lines(
         "loadstep_dip",
         "Rail response to +20 mA backlight step at 50 us (modeled)",
@@ -233,7 +237,7 @@ def main():
         [("100 nF", "dv_100nF_mV"), ("10 uF", "dv_10uF_mV"), ("100 uF, ESR 0.3", "dv_100uF_mV")],
         xl="Time (us)",
     )
-    lsum = rows("plots/loadstep_summary.csv")
+    lsum = rows(PLOTS_DIR / "loadstep_summary.csv")
     capx = "Capacitor: 1 = 100 nF ceramic, 2 = 10 uF ceramic, 3 = 100 uF electrolytic"
     bars(
         "loadstep_peak",
@@ -253,7 +257,7 @@ def main():
         "#d8693b",
         xl=capx,
     )
-    th = rows("plots/thermal.csv")
+    th = rows(PLOTS_DIR / "thermal.csv")
     lines(
         "thermal_step",
         "Room 20 to 30 C step: true vs DS18B20 reading (modeled)",
@@ -281,7 +285,7 @@ def main():
         [("Bare TO-92", "sh_bare_C"), ("Probe", "sh_probe_C")],
         xl="Time (s)",
     )
-    cp = rows("plots/coupled.csv")
+    cp = rows(PLOTS_DIR / "coupled.csv")
     lines(
         "coupled_rail",
         "Coupled model: rail at each reading (modeled)",
@@ -317,7 +321,7 @@ def main():
     )
 
     # ---- timer arithmetic and polling-vs-interrupt models (sim_timer, sim_sampling) ----
-    tm = rows("plots/timer.csv")
+    tm = rows(PLOTS_DIR / "timer.csv")
     bars(
         "timer_error",
         "Timer1 best achievable period error per target (modeled)",
@@ -327,7 +331,7 @@ def main():
         "#3b7dd8",
         xl="Target: 1=1 s 2=500 ms 3=100 ms 4=10 ms 5=1 ms 6=100 us 7=7 ms 8=333.3 ms 9=12.345 ms 10=5 s",
     )
-    tsw = rows("plots/timer_sweep.csv")
+    tsw = rows(PLOTS_DIR / "timer_sweep.csv")
     lines(
         "timer_reach",
         "Best achievable period vs target, log10 scale (modeled)",
@@ -342,7 +346,7 @@ def main():
         xl="log10 target period (s)",
     )
 
-    bt = rows("plots/battery.csv")
+    bt = rows(PLOTS_DIR / "battery.csv")
     _bs = [
         ("Uno, backlight off", "uno_off_%s"),
         ("Uno, backlight on", "uno_on_%s"),
@@ -368,7 +372,7 @@ def main():
         xl="Awake fraction of each second (1 = never sleeps)",
     )
 
-    sa = rows("plots/sampling.csv")
+    sa = rows(PLOTS_DIR / "sampling.csv")
     lines(
         "sampling_interval",
         "Interval between readings: polling vs Timer1 flag (modeled)",
@@ -392,7 +396,7 @@ def main():
         "Histogram of intervals, 0.5 ms bins (modeled)",
         "Interval (ms)",
         "Count",
-        rows("plots/sampling_hist.csv"),
+        rows(PLOTS_DIR / "sampling_hist.csv"),
         "bin_center_ms",
         [("Polling", "poll_count"), ("Timer1 flag", "int_count")],
     )

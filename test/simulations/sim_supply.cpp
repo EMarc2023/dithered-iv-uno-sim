@@ -24,10 +24,10 @@ int main() {
                   {"BL off, DS idle, bus low ", 0, 0, 1}, {"BL on,  DS conv, bus low ", 1, 1, 1}};
   printf("%-26s | %9s | %9s | %9s | %9s\n", "case", "I mA", "Vdrop mV", "Vrail V", "P mW");
   printf("---------------------------+-----------+-----------+-----------+----------\n");
-  std::filesystem::create_directories("plots");
-  FILE *f = fopen("plots/supply.csv", "w");
+  std::filesystem::create_directories("../plots");
+  FILE *f = fopen("../plots/supply.csv", "w");
   if (!f) {
-    perror("plots/supply.csv");
+    perror("../plots/supply.csv");
     return 1;
   }
   fprintf(f, "case,label,I_mA,Vdrop_mV,Vrail_V,P_mW\n");
@@ -40,5 +40,5 @@ int main() {
     k++;
   }
   fclose(f);
-  printf("(P = power delivered at the board rail, Vrail * I)\nWrote plots/supply.csv\n");
+  printf("(P = power delivered at the board rail, Vrail * I)\nWrote ../plots/supply.csv\n");
 }

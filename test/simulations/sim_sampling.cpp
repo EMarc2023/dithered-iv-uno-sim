@@ -75,10 +75,10 @@ int main() {
       }(),
       resid, lat_max);
 
-  std::filesystem::create_directories("plots");
-  FILE *f = fopen("plots/sampling.csv", "w");
+  std::filesystem::create_directories("../plots");
+  FILE *f = fopen("../plots/sampling.csv", "w");
   if (!f) {
-    perror("plots/sampling.csv");
+    perror("../plots/sampling.csv");
     return 1;
   }
   fprintf(f, "sample,poll_t_ms,int_t_ms,poll_interval_ms,int_interval_ms,poll_drift_ms,int_drift_ms\n");
@@ -106,15 +106,15 @@ int main() {
     else
       out_i++;
   }
-  FILE *h = fopen("plots/sampling_hist.csv", "w");
+  FILE *h = fopen("../plots/sampling_hist.csv", "w");
   if (!h) {
-    perror("plots/sampling_hist.csv");
+    perror("../plots/sampling_hist.csv");
     return 1;
   }
   fprintf(h, "bin_center_ms,poll_count,int_count\n");
   for (int b = 0; b < NB; ++b) fprintf(h, "%.2f,%d,%d\n", LO + (b + 0.5) * W, hp[b], hi[b]);
   fclose(h);
   printf("\nHistogram outside 988..1012 ms: polling %d, interrupt %d.\n", out_p, out_i);
-  printf("Wrote plots/sampling.csv and plots/sampling_hist.csv\n");
+  printf("Wrote ../plots/sampling.csv and ../plots/sampling_hist.csv\n");
   return 0;
 }

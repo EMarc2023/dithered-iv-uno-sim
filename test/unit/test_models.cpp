@@ -1,5 +1,5 @@
-// Unit tests for test/models.h: series RLC supply rail and lumped RC thermal chain (RK4).
-#include "../models.h"
+// Unit tests for test/simulations/models.h: series RLC supply rail and lumped RC thermal chain (RK4).
+#include "../simulations/models.h"
 
 #include <cmath>
 

@@ -57,9 +57,9 @@ int main() {
   bool on = false;
   const long per_s = lround(1.0 / DT_E), per_t = lround(DT_T / DT_E), total = lround(T_END / DT_E);
   double vMin = 99, tMin = 0;
-  FILE *f = fopen("plots/coupled.csv", "w");
+  FILE *f = fopen("../plots/coupled.csv", "w");
   if (!f) {
-    perror("plots/coupled.csv");
+    perror("../plots/coupled.csv");
     return 1;
   }
   fprintf(f, "t_s,T_air_C,rail_V");
@@ -173,5 +173,5 @@ int main() {
       "Lowest rail after start-up: %.4f V at t = %.3f s; a TMP36 sample taken at that instant would read about %+.2f C "
       "high.\n",
       vMin, tMin, eMin);
-  printf("Wrote plots/coupled.csv\n");
+  printf("Wrote ../plots/coupled.csv\n");
 }

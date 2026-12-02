@@ -1,5 +1,6 @@
-// Host simulation: runs src/main.cpp unmodified against mock hardware.
-#include "../src/main.cpp"  // NOLINT(bugprone-suspicious-include): the sketch is included on purpose
+// Host simulation: runs src/main.cpp unmodified against mock hardware (test/mock/).
+// Build: g++ -std=c++17 -Wall -I../mock -o sim sim.cpp && ./sim      (run from test/simulations/)
+#include "../../src/main.cpp"  // NOLINT(bugprone-suspicious-include): the sketch is included on purpose
 #include <vector>
 float g_sensorC = 0;
 SerialMock Serial;

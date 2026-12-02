@@ -45,11 +45,11 @@ struct Stat {
 };
 
 int main() {
-  std::filesystem::create_directories("plots");
+  std::filesystem::create_directories("../plots");
   // Zoomed sweep: 8 LSB starting at 1.000 V, 0.02 LSB steps.
-  FILE *f = fopen("plots/dither.csv", "w");
+  FILE *f = fopen("../plots/dither.csv", "w");
   if (!f) {
-    perror("plots/dither.csv");
+    perror("../plots/dither.csv");
     return 1;
   }
   fprintf(f, "V_mV,ideal_cnt,single_cnt,avg_cnt,avg_dither_cnt,single_err_LSB,avg_err_LSB,avg_dither_err_LSB\n");
@@ -93,5 +93,5 @@ int main() {
   for (const auto &r : rows)
     printf("%-34s | %-9s %9.4f %9.4f | %9.3f %9.4f | %10.4f\n", r.name, r.rng, r.s->rms(), r.s->mx,
            r.s->rms() * LSB * 1e3, r.s->rms() * LSB / 0.01, r.s->mx * LSB / 0.01);
-  printf("\nOne LSB on a TMP36 = %.3f C. Wrote plots/dither.csv (zoom sweep)\n", LSB / 0.01);
+  printf("\nOne LSB on a TMP36 = %.3f C. Wrote ../plots/dither.csv (zoom sweep)\n", LSB / 0.01);
 }

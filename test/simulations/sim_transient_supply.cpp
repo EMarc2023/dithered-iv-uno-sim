@@ -13,7 +13,7 @@ const double V_ENABLE =
 
 int main() {
   Rail rail;
-  std::filesystem::create_directories("plots");
+  std::filesystem::create_directories("../plots");
   printf("MODELED ESTIMATES, not measurements. RK4 fixed step.\nAssumed values:\n");
   printf("  Source %.2f V, series R %.2f ohm (cable 0.25 + polyfuse 0.75), series L %.1f uH\n", rail.Vs, rail.R,
          rail.L * 1e6);
@@ -28,9 +28,9 @@ int main() {
   const int N = (int)lround(T_END / dt), REC = (int)lround(1e-6 / dt);
   double a[2] = {0, 0}, b[2] = {0, 0};
   bool on = false;
-  FILE *f = fopen("plots/inrush.csv", "w");
+  FILE *f = fopen("../plots/inrush.csv", "w");
   if (!f) {
-    perror("plots/inrush.csv");
+    perror("../plots/inrush.csv");
     return 1;
   }
   fprintf(f, "t_us,v_noload_V,i_noload_mA,v_load_V,i_load_mA\n");
@@ -93,7 +93,7 @@ int main() {
       "    BL on + bus low (t = %.0f us):    sim %.4f V (pull-up current %.3f mA at that voltage; sim_supply fixes it "
       "at 5 V/4.7k = %.3f mA)\n\n",
       T_END * 1e6, vend, vend / R_PULLUP * 1e3, rail.Vs / R_PULLUP * 1e3);
-  printf("Wrote plots/inrush.csv\n\n");
+  printf("Wrote ../plots/inrush.csv\n\n");
 
   // ---- B: load step vs capacitor ------------------------------------------------------------
   struct Cap {
@@ -105,9 +105,9 @@ int main() {
   const double dtb = 10e-9, TB_END = 1000e-6, T0 = 50e-6, SAMPLE = 0.5e-6;
   const int NB = (int)lround(TB_END / dtb), RB = (int)lround(SAMPLE / dtb), K0 = (int)lround(T0 / dtb);
   std::vector<std::vector<double>> dv(3);
-  FILE *fs = fopen("plots/loadstep_summary.csv", "w");
+  FILE *fs = fopen("../plots/loadstep_summary.csv", "w");
   if (!fs) {
-    perror("plots/loadstep_summary.csv");
+    perror("../plots/loadstep_summary.csv");
     return 1;
   }
   fprintf(fs,
@@ -155,9 +155,9 @@ int main() {
             caps[c].esr * 1e3, res[0][0], res[0][2], res[0][0] - res[0][2], res[0][1], res[1][0], res[1][1]);
   }
   fclose(fs);
-  FILE *fl = fopen("plots/loadstep.csv", "w");
+  FILE *fl = fopen("../plots/loadstep.csv", "w");
   if (!fl) {
-    perror("plots/loadstep.csv");
+    perror("../plots/loadstep.csv");
     return 1;
   }
   fprintf(fl, "t_us,dv_100nF_mV,dv_10uF_mV,dv_100uF_mV\n");
@@ -169,5 +169,5 @@ int main() {
       "are small.\n"
       " dip = largest drop below the pre-step rail; undershoot = dip beyond the steady drop.)\n",
       rail.R * I_BL * 1e3);
-  printf("Wrote plots/loadstep.csv, plots/loadstep_summary.csv\n");
+  printf("Wrote ../plots/loadstep.csv, ../plots/loadstep_summary.csv\n");
 }
