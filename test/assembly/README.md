@@ -10,7 +10,7 @@ Nothing here is flashed to a real chip. The firmware in `../../src/` is unchange
 |---|---|---|
 | B | NTC thermistor temperature from an ADC code (`ntc_lookup.S`) | done, verified for all 1024 codes |
 | A | ADC oversampling (64 samples) with LFSR dither (`adc_oversample.S`) | done, checked against the C++ reference and the README's dither results |
-| C | Timer1 1 Hz tick (compare value 15624, prescaler 1024) | planned |
+| C | Timer1 1 Hz tick (compare value 15624, prescaler 1024) against `millis()` polling (`timer_tick.S`) | done, checked against `sim_timer` and `sim_sampling` |
 
 ## Files
 
@@ -27,6 +27,8 @@ Nothing here is flashed to a real chip. The firmware in `../../src/` is unchange
 | `adc_test_stub.S` | Test entry points for it (`adc_init` at address 0, `adc_oversample64` at address 6). |
 | `adc_oversample_ref.h` | C++ reference: the LFSR, the dither values and the 64-sample sum. |
 | `adc_harness.cpp` | The simavr harness for `adc_oversample64`: models the analog side, then checks results and statistics. |
+| `timer_tick.S` | A complete program with its own interrupt vector table: Timer1 1 Hz tick and Arduino-style `millis()` polling, three modes chosen by pins PD1:PD0. |
+| `tick_harness.cpp` | The simavr harness for it: drives the mode pins, timestamps the markers the program toggles, and compares with `sim_timer` and `sim_sampling`. |
 
 ## NTC lookup (step B)
 
@@ -92,6 +94,45 @@ The harness plays the analog circuit, because simavr has none. At the start of e
 
 Not modeled: the PWM ripple, the RC filter settling time, `OCR0A` double buffering in fast PWM, ADC noise and nonlinearity. A real build would need the dither amplitude and filter set and checked on a bench.
 
+## Timer1 tick and millis() polling (step C)
+
+`timer_tick.S` is a whole program (vector table, interrupt handlers, main loop), not a function. It reads its mode once at start from pins PD1:PD0, which the harness drives like a jumper:
+
+| Mode | What runs |
+|---|---|
+| 0, polling | Timer0 overflow interrupt keeps `millis()` the way the Arduino core does (`wiring.c`): every 1.024 ms add 1, add 3 to a fraction, and when the fraction reaches 125 subtract 125 and add 1 more. The main loop asks `millis() - last >= 1000`, as `src/main.cpp` does. |
+| 1, interrupt flag | Timer1 in CTC mode (prescaler 1024, `OCR1A` = 15624) interrupts every 16,000,000 cycles and sets a flag. The main loop acts when it sees the flag. |
+| 2, idle sleep | Timer1 interrupt only, with the CPU in idle sleep. This measures the timer alone, with no instruction-latency jitter. |
+
+In modes 0 and 1 the main loop mimics `loop()`: check whether it is time to read, then do a pass of busy work of 0.5 to 9.9 ms at random (a seeded LFSR), then repeat. That range is an assumption copied from `sim_sampling`, not a measurement. A reading toggles pin PB5 and the Timer1 interrupt toggles PB4, so the harness can timestamp both exactly. The program is 478 bytes of flash and 10 bytes of RAM.
+
+### What is verified
+
+Mode 2, 20 interrupts with the CPU asleep:
+- Every interval is exactly **16,000,000 cycles** (1024 × 15625). This is the arithmetic of `sim_timer` (prescaler 1024, `OCR1A` 15624, error 0.000 ppm) observed on simulated hardware.
+
+Mode 1, 60 intervals with the busy loop running:
+- Interrupt-to-interrupt intervals are 15,999,999 to 16,000,001 cycles: the jitter from the instruction that was running is 2 cycles. The worst drift from an ideal 1 s clock is 1 cycle. No drift accumulates.
+- Reading interval: mean 999.98 ms, sd 3.18 ms, worst drift 7.6 ms (less than one pass). The C++ model with the same pass times gives mean 1000.01 ms and sd 3.56 ms.
+- Latency from interrupt to the reading: mean 3.44 ms, range 0.02 to 8.86 ms. The formula E[d²] / (2 E[d]) for the pass time gives 3.32 ms.
+
+Mode 0, 60 intervals with the busy loop running:
+
+| | Mean interval | sd | Drift after 60 intervals |
+|---|---|---|---|
+| Assembly with Arduino-style `millis()` | 1002.89 ms | 2.43 ms | +173.4 ms |
+| C++ model (`sampling_model.h`), same pass times | 1002.69 ms | 2.50 ms | |
+| Formula 1000 + E[d²] / (2 E[d]) - 0.5 | 1002.82 ms | | +169.2 ms |
+
+So polling falls behind by about 2.9 ms per second, and the model's assumption that `millis()` behaves like a whole-millisecond clock holds. The shortest polling interval was 999.27 ms.
+
+The harness fails on any unexpected interrupt (the unused vectors all jump to a trap at byte address 0x68). It was checked by breaking the program on purpose: `OCR1A` off by one, prescaler 256, no CTC mode, a wrong fractional increment in `millis()`, an inverted polling test, an interrupt that does not set its flag, the Timer1 vector pointing at the trap, and interrupts blocked for 3000 cycles in the main loop. Each made checks fail.
+
+### Findings about the tools
+
+- **simavr and `sbi` on a pin register:** `sbi PINB, 5` toggled PB5 and also toggled PB4 when PB4 was high. The datasheet says a write to a `PINx` bit toggles only that bit, and `sbi` is the recommended way to do it, so this looks like a simavr difference from the chip (it seems to read the pin levels and write them back). The program uses `out PINB, r16` instead, which writes exactly the bit wanted and works on both.
+- **Real-time sleep:** simavr's default sleep callback waits in real time while the CPU sleeps. The harness replaces it with a function that returns at once.
+
 ## Run
 
 From the repository root:
@@ -109,6 +150,10 @@ By hand, from this folder:
     g++ -std=c++17 -Wall -Wextra -I. -o adc_harness adc_harness.cpp -lsimavr
     ./adc_harness adc.elf
 
+    avr-gcc -mmcu=atmega328p -nostdlib -I. -o tick.elf timer_tick.S
+    g++ -std=c++17 -Wall -Wextra -I. -o tick_harness tick_harness.cpp -lsimavr
+    ./tick_harness tick.elf      # about 15 s: it simulates a few minutes of CPU time
+
 The stub must be listed first so that it lands at address 0. The harness checks this and stops if it does not.
 
 Install the tools with `sudo apt install gcc-avr binutils-avr avr-libc simavr libsimavr-dev`. `make doctor` checks that they are present.
@@ -121,6 +166,7 @@ simavr's `BREAK` instruction does nothing without a debugger attached, so the ha
 
 - **simavr's ADC is not the model's ADC.** simavr takes the input as whole millivolts and converts with `mV * 1023 / vref`, truncated. This project's model rounds `v / 5 V * 1024` to the nearest code, and the ATmega328P datasheet formula uses 1024. So simavr cannot validate the ADC quantization model. Step B does not use the ADC (the routine takes a code), so it is not affected. Step A injects codes by choosing the input millivolts that make simavr return the code wanted. The ADC timing is not affected: simavr samples the input about 2 ADC clocks after a start and completes the conversion after about 13, and the measured 1686 cycles per sample (with the loop code) agrees with the datasheet's 13 clocks.
 - The analog dither path (PWM, filter, summing resistor, amplitude) exists only as the harness model described above.
+- The `millis()` in `timer_tick.S` is a re-implementation of the Arduino core's algorithm, not the core's own code, and the pass-time distribution is assumed. The crystal is taken as exactly 16 MHz, so a real board's oscillator error (tens to hundreds of ppm) is not in these numbers.
 - The beta-model NTC curve is itself a model. This work shows that the integer routine matches it, not that it matches a real thermistor.
 
 ## Related
