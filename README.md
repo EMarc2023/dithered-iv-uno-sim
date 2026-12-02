@@ -825,8 +825,22 @@ Dither signal as simulated:
 - Modeled, not measured: the dither source and ADC are simulated. In hardware you could drive a PWM pin (or a noise source) through an RC low-pass filter and sum it into the sensor node through a resistor. A PWM-plus-RC source is not truly random and its amplitude would need to be set and checked on the bench.
 
 ## Build and upload
-    pio run -t upload
-    pio device monitor
+
+These commands apply to the DS18B20 firmware only (`src/main.cpp` and `src/temperature.h`). The NTC, dither and assembly work in this repository is not part of that firmware and is not uploaded.
+
+    pio run                 # compile the firmware for the Uno
+    pio run -t upload       # compile, then write the program to the board over USB
+    pio device monitor      # open a serial terminal to the board
+
+`pio` is the command-line tool of [PlatformIO](https://platformio.org/), an embedded build system. It reads `platformio.ini`, which selects the Arduino Uno board and the Arduino framework and lists the three libraries the firmware needs (OneWire, DallasTemperature, LiquidCrystal_I2C). PlatformIO downloads the matching compiler, board support and libraries, so no separate toolchain setup is needed.
+
+| Command | What it does | Why you run it |
+|---|---|---|
+| `pio run` | Compiles the firmware for the ATmega328P. | Confirms that the code builds with the real toolchain and libraries before touching hardware. |
+| `pio run -t upload` | Compiles if needed, then transfers the program to the Uno through its USB bootloader. | Puts the firmware on the board. It replaces whatever program the board held before. |
+| `pio device monitor` | Opens the board's USB serial port at 9600 baud (`monitor_speed` in `platformio.ini`). | Shows the temperature in °C and °F that the firmware prints once a second, the same values as on the LCD. Useful for debugging when the LCD is blank. |
+
+**Status: not run.** None of these three commands has been run for this project. This work simulates the devices instead of connecting real ones: the firmware is compiled with `g++` against mock Arduino libraries and tested on the host, and the thermistor, ADC and AVR assembly work runs in models and on the `simavr` simulator. PlatformIO is not installed in the development environment and no board has been connected. The host tests show that the firmware logic behaves as intended. They do not show that the PlatformIO build succeeds or that the program runs on a real Uno. A first hardware test should start with `pio run`, then upload, then check the monitor and the LCD against a reference thermometer.
 
 ## Notes
 - If the LCD is blank, adjust the contrast trimmer on the backpack, or change `LCD_ADDRESS` to `0x3F` in `src/main.cpp`.
