@@ -1,6 +1,0 @@
-# Python lint config. Run with `make lint`.
-line-length = 120
-target-version = "py310"
-
-[lint]
-select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RUF"]

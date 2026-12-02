@@ -260,15 +260,37 @@ Modeled values, 10 kΩ NTC (B = 3950), 10 kΩ fixed, 5 V, 10-bit ADC:
 - Current is about 73-368 µA over this range, so the power in the NTC (I² × R) is about 0.3-0.6 mW, which heats a small bead measurably. The model ignores this here. The coupled model estimates it separately.
 - Regenerate: `./sim_analog` writes `plots/analog.csv` (columns `ntc_R_ohm`, `ntc_I_uA`, `ntc_V`, `ntc_cnt`, `ntc_T_rec_C`), then `python3 make_svg.py`.
 
+## Prerequisites
+Tested on Ubuntu. Running the firmware simulations and tests needs these system packages. `make doctor` checks them and prints the install command for anything missing.
+
+| Needed for | Package or tool | Install on Ubuntu |
+|---|---|---|
+| Simulations and C++ tests | `g++` (C++17), `make` | `sudo apt install g++ make` |
+| Python scripts and tests | `python3` (3.10 or newer) | `sudo apt install python3` |
+| Lint (C++) | `cppcheck` | `sudo apt install cppcheck` |
+| Python environment | `uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` (or `pipx install uv`) |
+| Lint and format | `ruff`, `clang-format`, `clang-tidy` | Installed into `.venv` by `make setup`. Versions are pinned in `uv.lock`. |
+| Uploading to the board | PlatformIO (`pio`) | See "Build and upload". Not needed for the simulations or tests. |
+| Optional plots | `gnuplot` | `sudo apt install gnuplot`. Only for `plots.gp`. |
+
+One-time setup from the repository root:
+
+    sudo apt install g++ make python3 cppcheck
+    make setup
+    make doctor
+
 ## Tests and lint
 Run from the repository root.
 
 | Command | What it does |
 |---|---|
-| `make setup` | Creates `.venv` and installs ruff, clang-format and clang-tidy. Needs network access once. Install cppcheck separately, for example `sudo apt install cppcheck`. |
+| `make doctor` | Checks that every required tool is installed. |
+| `make setup` | Runs `uv sync --locked`: creates `.venv` with the exact tool versions in `uv.lock`. Needs network access once. |
 | `make test` | Builds and runs the C++ unit tests (`test/unit/test_temperature.cpp`, `test/unit/test_firmware.cpp`) and the Python tests (`test/unit/test_make_svg.py`). |
 | `make lint` | Runs clang-tidy and cppcheck on `src/` and `test/unit/`, and ruff on `test/`. |
 | `make format-check` | Fails if `src/`, `test/unit/` or the Python files need reformatting. `make format` fixes them. |
+
+To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv lock`, and commit `uv.lock`.
 
 - `src/temperature.h` holds the hardware-independent logic (sensor error check, °C to °F, LCD line formatting). `src/main.cpp` calls it. The firmware tests run `main.cpp` unmodified against the mocks in `test/mock/`, with a fake clock.
 - The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.

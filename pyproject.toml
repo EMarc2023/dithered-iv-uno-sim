@@ -1,0 +1,27 @@
+[project]
+name = "dithered-iv-uno-sim"
+version = "0.0.0"
+description = "Arduino Uno DS18B20 room temperature sensor with host simulations, tests and lint"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []
+
+# Dev tools for `make lint`, `make format` and `make test`. Exact versions are pinned in uv.lock.
+# cppcheck and g++ are system packages, see "Prerequisites" in README.md.
+[dependency-groups]
+dev = [
+    "ruff>=0.5",
+    "clang-format>=18",
+    "clang-tidy>=18",
+]
+
+[tool.uv]
+package = false  # a collection of scripts and firmware, not an installable Python package
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RUF"]

@@ -1,5 +1,0 @@
-# Lint and format tools used by `make lint` and `make format`. Install with `make setup`.
-# cppcheck is not listed: install it from your system package manager (for example `sudo apt install cppcheck`).
-ruff>=0.5
-clang-format>=18
-clang-tidy>=18

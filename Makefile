@@ -1,5 +1,6 @@
 # Developer entry points. Run `make help` for the list.
-# Tools (ruff, clang-format, clang-tidy, cppcheck) come from .venv after `make setup`, or from the system PATH.
+# ruff, clang-format and clang-tidy come from .venv (made by `make setup`, versions pinned in uv.lock).
+# g++, python3, uv and cppcheck are system tools, see "Prerequisites" in README.md. `make doctor` checks them.
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
@@ -11,10 +12,11 @@ CPP_TESTS  := test_temperature test_firmware
 CPP_FORMAT := src/main.cpp src/temperature.h test/unit/*.cpp test/unit/*.h
 PY_FILES   := test
 
-.PHONY: help setup test test-cpp test-py lint lint-cpp lint-py format format-check clean
+.PHONY: help setup doctor test test-cpp test-py lint lint-cpp lint-py format format-check clean
 
 help:
-	@echo "make setup         create .venv and install the lint tools"
+	@echo "make doctor        check that the required tools are installed"
+	@echo "make setup         create .venv with the pinned lint tools (uv sync)"
 	@echo "make test          build and run all unit tests (C++ and Python)"
 	@echo "make lint          run clang-tidy, cppcheck and ruff"
 	@echo "make format        reformat C++ (src, test/unit) and Python with clang-format and ruff"
@@ -22,8 +24,21 @@ help:
 	@echo "make clean         remove build output"
 
 setup:
-	python3 -m venv .venv
-	.venv/bin/pip install -q -r requirements-dev.txt
+	uv sync --locked
+
+# Report every missing tool at once, with the command that installs it on Ubuntu.
+doctor:
+	@missing=0; \
+	check() { if command -v "$$1" > /dev/null; then echo "ok       $$1"; else echo "MISSING  $$1  ->  $$2"; missing=1; fi; }; \
+	check g++ "sudo apt install g++"; \
+	check python3 "sudo apt install python3"; \
+	check make "sudo apt install make"; \
+	check cppcheck "sudo apt install cppcheck"; \
+	check uv "curl -LsSf https://astral.sh/uv/install.sh | sh   (or: pipx install uv)"; \
+	check ruff "make setup"; \
+	check clang-format "make setup"; \
+	check clang-tidy "make setup"; \
+	exit $$missing
 
 # ---- tests -------------------------------------------------------------------------------------------
 test: test-cpp test-py
