@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="sans-serif" font-size="12">
+<rect width="800" height="480" fill="white"/>
+<text x="400.0" y="22" text-anchor="middle" font-size="15">5 V rail current per case (modeled)</text>
+<text x="360.0" y="468" text-anchor="middle">Case number (see sim_supply table)</text>
+<text transform="translate(16,232.5) rotate(-90)" text-anchor="middle">Current (mA)</text>
+<line x1="118.3" y1="40" x2="118.3" y2="425" stroke="#ddd"/><text x="118.3" y="441" text-anchor="middle">1</text>
+<line x1="215.0" y1="40" x2="215.0" y2="425" stroke="#ddd"/><text x="215.0" y="441" text-anchor="middle">2</text>
+<line x1="311.7" y1="40" x2="311.7" y2="425" stroke="#ddd"/><text x="311.7" y="441" text-anchor="middle">3</text>
+<line x1="408.3" y1="40" x2="408.3" y2="425" stroke="#ddd"/><text x="408.3" y="441" text-anchor="middle">4</text>
+<line x1="505.0" y1="40" x2="505.0" y2="425" stroke="#ddd"/><text x="505.0" y="441" text-anchor="middle">5</text>
+<line x1="601.7" y1="40" x2="601.7" y2="425" stroke="#ddd"/><text x="601.7" y="441" text-anchor="middle">6</text>
+<line x1="70" y1="425.0" x2="650" y2="425.0" stroke="#ddd"/><text x="64" y="429.0" text-anchor="end">0</text>
+<line x1="70" y1="322.9" x2="650" y2="322.9" stroke="#ddd"/><text x="64" y="326.9" text-anchor="end">20</text>
+<line x1="70" y1="220.8" x2="650" y2="220.8" stroke="#ddd"/><text x="64" y="224.8" text-anchor="end">40</text>
+<line x1="70" y1="118.7" x2="650" y2="118.7" stroke="#ddd"/><text x="64" y="122.7" text-anchor="end">60</text>
+<rect x="70" y="40" width="580" height="385" fill="none" stroke="black"/>
+<rect x="89.3" y="187.6" width="58.0" height="237.4" fill="#3b7dd8"/>
+<text x="118.3" y="183.6" text-anchor="middle">46.5008</text>
+<rect x="186.0" y="85.5" width="58.0" height="339.5" fill="#3b7dd8"/>
+<text x="215.0" y="81.5" text-anchor="middle">66.5007</text>
+<rect x="282.7" y="182.5" width="58.0" height="242.5" fill="#3b7dd8"/>
+<text x="311.7" y="178.5" text-anchor="middle">47.5</text>
+<rect x="379.3" y="80.4" width="58.0" height="344.6" fill="#3b7dd8"/>
+<text x="408.3" y="76.4" text-anchor="middle">67.5</text>
+<rect x="476.0" y="182.2" width="58.0" height="242.8" fill="#3b7dd8"/>
+<text x="505.0" y="178.2" text-anchor="middle">47.5646</text>
+<rect x="572.7" y="75.0" width="58.0" height="350.0" fill="#3b7dd8"/>
+<text x="601.7" y="71.0" text-anchor="middle">68.5638</text>
+</svg>

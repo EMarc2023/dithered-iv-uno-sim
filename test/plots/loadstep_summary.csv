@@ -1,0 +1,4 @@
+case,label,C_uF,ESR_mohm,dip_BL_mV,steady_BL_mV,undershoot_BL_mV,settle_BL_us,dip_conv_mV,settle_conv_us
+1,100 nF ceramic,0.1,20,204.10,20.00,184.10,102.7,10.205,102.7
+2,10 uF ceramic,10.0,20,25.74,20.00,5.74,43.7,1.287,43.7
+3,100 uF electrolytic,100.0,300,19.99,20.00,-0.01,328.5,1.000,328.5

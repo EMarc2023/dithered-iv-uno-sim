@@ -1,0 +1,17 @@
+# Compiled host simulations (rebuild with the commands in README.md)
+/test/sim
+/test/sim_analog
+/test/sim_battery
+/test/sim_coupled
+/test/sim_dither
+/test/sim_sampling
+/test/sim_supply
+/test/sim_thermal
+/test/sim_timer
+/test/sim_transient_supply
+
+# PlatformIO build output
+.pio/
+
+# Python cache
+__pycache__/

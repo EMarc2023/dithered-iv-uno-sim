@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="sans-serif" font-size="12">
+<rect width="800" height="480" fill="white"/>
+<text x="400.0" y="22" text-anchor="middle" font-size="15">Timer1 best achievable period error per target (modeled)</text>
+<text x="360.0" y="468" text-anchor="middle">Target: 1=1 s 2=500 ms 3=100 ms 4=10 ms 5=1 ms 6=100 us 7=7 ms 8=333.3 ms 9=12.345 ms 10=5 s</text>
+<text transform="translate(16,232.5) rotate(-90)" text-anchor="middle">log10(1 + |error in ppm|): 0 = exact, 1.1 = 12 ppm, 5.2 = 16%</text>
+<line x1="99.0" y1="40" x2="99.0" y2="425" stroke="#ddd"/><text x="99.0" y="441" text-anchor="middle">1</text>
+<line x1="157.0" y1="40" x2="157.0" y2="425" stroke="#ddd"/><text x="157.0" y="441" text-anchor="middle">2</text>
+<line x1="215.0" y1="40" x2="215.0" y2="425" stroke="#ddd"/><text x="215.0" y="441" text-anchor="middle">3</text>
+<line x1="273.0" y1="40" x2="273.0" y2="425" stroke="#ddd"/><text x="273.0" y="441" text-anchor="middle">4</text>
+<line x1="331.0" y1="40" x2="331.0" y2="425" stroke="#ddd"/><text x="331.0" y="441" text-anchor="middle">5</text>
+<line x1="389.0" y1="40" x2="389.0" y2="425" stroke="#ddd"/><text x="389.0" y="441" text-anchor="middle">6</text>
+<line x1="447.0" y1="40" x2="447.0" y2="425" stroke="#ddd"/><text x="447.0" y="441" text-anchor="middle">7</text>
+<line x1="505.0" y1="40" x2="505.0" y2="425" stroke="#ddd"/><text x="505.0" y="441" text-anchor="middle">8</text>
+<line x1="563.0" y1="40" x2="563.0" y2="425" stroke="#ddd"/><text x="563.0" y="441" text-anchor="middle">9</text>
+<line x1="621.0" y1="40" x2="621.0" y2="425" stroke="#ddd"/><text x="621.0" y="441" text-anchor="middle">10</text>
+<line x1="70" y1="425.0" x2="650" y2="425.0" stroke="#ddd"/><text x="64" y="429.0" text-anchor="end">0</text>
+<line x1="70" y1="357.8" x2="650" y2="357.8" stroke="#ddd"/><text x="64" y="361.8" text-anchor="end">1</text>
+<line x1="70" y1="290.6" x2="650" y2="290.6" stroke="#ddd"/><text x="64" y="294.6" text-anchor="end">2</text>
+<line x1="70" y1="223.4" x2="650" y2="223.4" stroke="#ddd"/><text x="64" y="227.4" text-anchor="end">3</text>
+<line x1="70" y1="156.1" x2="650" y2="156.1" stroke="#ddd"/><text x="64" y="160.1" text-anchor="end">4</text>
+<line x1="70" y1="88.9" x2="650" y2="88.9" stroke="#ddd"/><text x="64" y="92.9" text-anchor="end">5</text>
+<rect x="70" y="40" width="580" height="385" fill="none" stroke="black"/>
+<rect x="81.6" y="425.0" width="34.8" height="0.0" fill="#3b7dd8"/>
+<text x="99.0" y="421.0" text-anchor="middle">0</text>
+<rect x="139.6" y="425.0" width="34.8" height="0.0" fill="#3b7dd8"/>
+<text x="157.0" y="421.0" text-anchor="middle">0</text>
+<rect x="197.6" y="425.0" width="34.8" height="0.0" fill="#3b7dd8"/>
+<text x="215.0" y="421.0" text-anchor="middle">0</text>
+<rect x="255.6" y="425.0" width="34.8" height="0.0" fill="#3b7dd8"/>
+<text x="273.0" y="421.0" text-anchor="middle">0</text>
+<rect x="313.6" y="425.0" width="34.8" height="0.0" fill="#3b7dd8"/>
+<text x="331.0" y="421.0" text-anchor="middle">0</text>
+<rect x="371.6" y="425.0" width="34.8" height="0.0" fill="#3b7dd8"/>
+<text x="389.0" y="421.0" text-anchor="middle">0</text>
+<rect x="429.6" y="425.0" width="34.8" height="0.0" fill="#3b7dd8"/>
+<text x="447.0" y="421.0" text-anchor="middle">0</text>
+<rect x="487.6" y="350.1" width="34.8" height="74.9" fill="#3b7dd8"/>
+<text x="505.0" y="346.1" text-anchor="middle">1.114</text>
+<rect x="545.6" y="425.0" width="34.8" height="0.0" fill="#3b7dd8"/>
+<text x="563.0" y="421.0" text-anchor="middle">0</text>
+<rect x="603.6" y="75.0" width="34.8" height="350.0" fill="#3b7dd8"/>
+<text x="621.0" y="71.0" text-anchor="middle">5.2072</text>
+</svg>
