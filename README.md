@@ -260,6 +260,20 @@ Modeled values, 10 kΩ NTC (B = 3950), 10 kΩ fixed, 5 V, 10-bit ADC:
 - Current is about 73-368 µA over this range, so the power in the NTC (I² × R) is about 0.3-0.6 mW, which heats a small bead measurably. The model ignores this here. The coupled model estimates it separately.
 - Regenerate: `./sim_analog` writes `plots/analog.csv` (columns `ntc_R_ohm`, `ntc_I_uA`, `ntc_V`, `ntc_cnt`, `ntc_T_rec_C`), then `python3 make_svg.py`.
 
+## Tests and lint
+Run from the repository root.
+
+| Command | What it does |
+|---|---|
+| `make setup` | Creates `.venv` and installs the lint tools (ruff, clang-format, clang-tidy, cppcheck). Needs network access once. |
+| `make test` | Builds and runs the C++ unit tests (`test/unit/test_temperature.cpp`, `test/unit/test_firmware.cpp`) and the Python tests (`test/unit/test_make_svg.py`). |
+| `make lint` | Runs clang-tidy and cppcheck on `src/` and `test/unit/`, and ruff on `test/`. |
+| `make format-check` | Fails if `src/`, `test/unit/` or the Python files need reformatting. `make format` fixes them. |
+
+- `src/temperature.h` holds the hardware-independent logic (sensor error check, °C to °F, LCD line formatting). `src/main.cpp` calls it. The firmware tests run `main.cpp` unmodified against the mocks in `test/mock/`, with a fake clock.
+- The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.
+- The `test/sim_*.cpp` simulations are not yet covered by unit tests or lint.
+
 ## Commands: what to run to generate or regenerate what
 Run every simulation and plot command from the `test/` folder, not the project root. The sims open `plots/...` and `../src/main.cpp` by relative path, so running `g++` or `./sim_*` from another folder fails.
 

@@ -15,3 +15,8 @@
 
 # Python cache
 __pycache__/
+
+# Local tooling and build output
+/build/
+.venv/
+.ruff_cache/

@@ -1,0 +1,5 @@
+# Lint and format tools used by `make lint` and `make format`. Install with `make setup`.
+ruff>=0.5
+clang-format>=18
+clang-tidy>=18
+cppcheck-wheel>=1.5
