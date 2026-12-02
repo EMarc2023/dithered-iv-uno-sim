@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Assembly checks after saving a file in test/assembly",
+      "trigger": "PostFileSave",
+      "description": "After a file in test/assembly/ is saved, check the generated NTC table is fresh (make test-tables), assemble every AVR program and run it on simavr against its C++ reference (make test-asm, about 16 s), and run the C++ unit tests (make test-cpp).",
+      "matcher": "(^|/)test/assembly/[^/]+\\.(S|inc|h|cpp)$",
+      "action": {
+        "type": "command",
+        "command": ".kiro/scripts/run-checks.sh test-tables test-asm test-cpp",
+        "timeout": 300
+      }
+    }
+  ]
+}

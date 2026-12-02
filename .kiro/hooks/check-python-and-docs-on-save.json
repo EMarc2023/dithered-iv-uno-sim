@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Python lint and documentation tests after saving a script or document",
+      "trigger": "PostFileSave",
+      "description": "After a .py, .md, .toml or .json file is saved, run make lint-py and make test-py: ruff, the plot-script tests, the README link and register-table checks, and the .kiro artefact checks. Takes under 2 s.",
+      "matcher": "\\.(py|md|toml|json)$",
+      "action": {
+        "type": "command",
+        "command": ".kiro/scripts/run-checks.sh lint-py test-py",
+        "timeout": 120
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Simulation regression after saving a simulation or model file",
+      "trigger": "PostFileSave",
+      "description": "After a file in test/simulations/ is saved, rerun every simulation and compare its CSVs with test/plots/ (make test-sims, about 3 s), plus the C++ unit tests of the shared model headers (make test-cpp).",
+      "matcher": "(^|/)test/simulations/[^/]+\\.(cpp|h)$",
+      "action": {
+        "type": "command",
+        "command": ".kiro/scripts/run-checks.sh test-sims test-cpp",
+        "timeout": 240
+      }
+    }
+  ]
+}

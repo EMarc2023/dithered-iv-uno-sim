@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Full test, lint and format gate before the agent finishes",
+      "trigger": "Stop",
+      "description": "When code, build or CI files differ from the last commit, run make test lint format-check (the same checks as CI, about 1 to 2 minutes) before the turn ends. On failure the agent keeps working to fix it. Does nothing for documentation-only changes. Set enabled to false to turn it off.",
+      "action": {
+        "type": "command",
+        "command": ".kiro/scripts/stop-gate.sh",
+        "timeout": 900
+      }
+    }
+  ]
+}

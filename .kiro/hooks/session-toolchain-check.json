@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Report missing build tools at session start",
+      "trigger": "SessionStart",
+      "description": "Runs make doctor and tells the agent about any missing tool (avr-gcc, simavr, cppcheck, uv, ...). Prints nothing when the toolchain is complete.",
+      "action": {
+        "type": "command",
+        "command": ".kiro/scripts/session-check.sh",
+        "timeout": 30
+      }
+    }
+  ]
+}

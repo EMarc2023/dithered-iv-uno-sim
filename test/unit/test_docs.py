@@ -15,7 +15,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SKIP_DIRS = {".git", ".venv", "build", ".ruff_cache", "__pycache__", ".pio", "node_modules"}
-FILE_EXTENSIONS = ("cpp", "h", "py", "gp", "csv", "svg", "png", "md", "ini", "toml", "yml", "lock", "txt", "S", "inc")
+FILE_EXTENSIONS = (
+    *("cpp", "h", "py", "gp", "csv", "svg", "png", "md", "ini", "toml", "yml", "lock", "txt", "S", "inc", "sh", "json"),
+)
 
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
 BACKTICK = re.compile(r"`([^`\n]+)`")
@@ -34,9 +36,27 @@ BASENAMES = {p.name for p in ALL_FILES}
 MARKDOWN = sorted(p for p in ALL_FILES if p.suffix == ".md")
 
 
+def ignored_by_git():
+    """Folder names in .gitignore (build/, .venv/, ...). They exist only after a build, so naming them is fine."""
+    path = REPO / ".gitignore"
+    if not path.exists():
+        return set()
+    names = set()
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            names.add(line.strip("/"))
+    return names
+
+
+GIT_IGNORED = ignored_by_git()
+
+
 def exists_from(md: Path, ref: str) -> bool:
-    """True if ref exists relative to the Markdown file's folder or to the repository root."""
+    """True if ref exists relative to the Markdown file's folder or to the repository root, or is a git-ignored path."""
     ref = ref.rstrip("/") or "."
+    if ref in GIT_IGNORED:
+        return True
     return (md.parent / ref).exists() or (REPO / ref).exists()
 
 

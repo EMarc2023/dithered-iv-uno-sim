@@ -24,7 +24,7 @@ CPP_FORMAT := $(filter-out test/assembly/ntc_table.h,$(wildcard src/*.cpp src/*.
 # clang-tidy needs the Arduino mocks only for files that include src/main.cpp.
 TIDY_MOCK  := src/main.cpp test/simulations/sim.cpp test/unit/test_firmware.cpp
 TIDY_PLAIN := $(filter-out $(TIDY_MOCK),$(wildcard test/simulations/sim_*.cpp test/assembly/*.cpp test/unit/test_*.cpp))
-PY_FILES   := test
+PY_FILES   := test .kiro/scripts
 
 ASM_DIR := test/assembly
 

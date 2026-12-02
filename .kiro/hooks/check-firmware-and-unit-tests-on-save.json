@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "C++ unit tests and format check after saving firmware or unit-test files",
+      "trigger": "PostFileSave",
+      "description": "After a file in src/, test/unit/ or test/mock/ is saved, run make test-cpp (all C++ unit tests, including the firmware against its mocks) and make format-check. Takes under 2 s when only one file changed.",
+      "matcher": "(^|/)(src|test/(unit|mock))/[^/]+\\.(cpp|h)$",
+      "action": {
+        "type": "command",
+        "command": ".kiro/scripts/run-checks.sh test-cpp format-check",
+        "timeout": 180
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Block hand edits to generated files",
+      "trigger": "PreToolUse",
+      "description": "Before a file-writing tool runs, refuse edits to files that a project tool generates (NTC table, simulation CSVs, plot SVGs, uv.lock) and say which command regenerates them. Fails open on anything it cannot parse.",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "python3 .kiro/scripts/guard_generated_files.py",
+        "timeout": 10
+      }
+    }
+  ]
+}
