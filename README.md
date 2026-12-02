@@ -19,7 +19,9 @@ This project has two temperature paths. They do not share hardware or firmware.
 
 Both end the same way: the Uno writes °C and °F to the LCD over I2C. The thermistor chain is described in "Optional analog path: NTC thermistor". Everything else in this README about wiring, the LCD and firmware refers to the DS18B20 build, except the analog, dither and coupled simulations, which model the Uno ADC.
 
-## Result: with vs without dither
+## Simulation: Uno ADC with vs without dither (analog sensor path only)
+These plots model the Uno's 10-bit ADC. The DS18B20 build does not use that ADC, so the plots do not describe its readings. They apply only to an analog sensor on A0, such as the NTC thermistor path. The dither is simulated, not built or measured.
+
 ![ADC transfer characteristic, zoom: no dither gives a staircase, dithered 64-sample average follows the ideal line](test/plots/dither_transfer.svg)
 
 *ADC input voltage vs output counts (modeled, N=64): the undithered ADC is a staircase, the dithered average follows the ideal line.*
