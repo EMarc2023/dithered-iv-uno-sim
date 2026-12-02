@@ -265,7 +265,7 @@ Run from the repository root.
 
 | Command | What it does |
 |---|---|
-| `make setup` | Creates `.venv` and installs the lint tools (ruff, clang-format, clang-tidy, cppcheck). Needs network access once. |
+| `make setup` | Creates `.venv` and installs ruff, clang-format and clang-tidy. Needs network access once. Install cppcheck separately, for example `sudo apt install cppcheck`. |
 | `make test` | Builds and runs the C++ unit tests (`test/unit/test_temperature.cpp`, `test/unit/test_firmware.cpp`) and the Python tests (`test/unit/test_make_svg.py`). |
 | `make lint` | Runs clang-tidy and cppcheck on `src/` and `test/unit/`, and ruff on `test/`. |
 | `make format-check` | Fails if `src/`, `test/unit/` or the Python files need reformatting. `make format` fixes them. |
@@ -273,11 +273,12 @@ Run from the repository root.
 - `src/temperature.h` holds the hardware-independent logic (sensor error check, °C to °F, LCD line formatting). `src/main.cpp` calls it. The firmware tests run `main.cpp` unmodified against the mocks in `test/mock/`, with a fake clock.
 - The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.
 - The `test/sim_*.cpp` simulations are not yet covered by unit tests or lint.
+- GitHub Actions (`.github/workflows/ci.yml`) runs `make test`, `make lint` and `make format-check` on every push to `main` and on pull requests.
 
 ## Commands: what to run to generate or regenerate what
 Run every simulation and plot command from the `test/` folder, not the project root. The sims open `plots/...` and `../src/main.cpp` by relative path, so running `g++` or `./sim_*` from another folder fails.
 
-    cd heat-sensor/test
+    cd test   # from the repository root
 
 | Command (run in `test/`) | Generates | Notes |
 |---|---|---|
@@ -297,7 +298,7 @@ Run every simulation and plot command from the `test/` folder, not the project r
 
 Regenerate everything (SVGs):
 
-    cd heat-sensor/test
+    cd test
     g++ -std=c++17 -Wall -o sim_analog sim_analog.cpp && ./sim_analog
     g++ -std=c++17 -Wall -o sim_supply sim_supply.cpp && ./sim_supply
     g++ -std=c++17 -Wall -o sim_dither sim_dither.cpp && ./sim_dither
@@ -418,3 +419,6 @@ Dither signal as simulated:
 - If the LCD is blank, adjust the contrast trimmer on the backpack, or change `LCD_ADDRESS` to `0x3F` in `src/main.cpp`.
 - "Sensor error" means the DS18B20 is disconnected or the pull-up is missing.
 - The DS18B20 is accurate to ±0.5 °C. Keep it away from the Uno's regulator, which warms the air around it.
+
+## License
+MIT. See `LICENSE`.
