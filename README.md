@@ -1,25 +1,105 @@
-# Heat Sensor (Arduino Uno + DS18B20 + I2C LCD)
+# Dithered IV: an Arduino Uno temperature sensor and a modelled study of ADC dithering
 
-Reads room temperature once per second and shows it in °C and °F on a 16x2 I2C LCD and over serial (9600 baud).
+Dithered IV is an Arduino Uno room-temperature sensor. It also studies a design question: how finely can a low-cost analogue input measure temperature? Computer models, chip-level code on a simulated processor and automated tests show that adding tiny controlled noise before averaging makes modelled readings four to five times finer.
 
-The sensor in the build is a DS18B20, a digital temperature sensor with an internal 12-bit ADC. See "Two separate sensor paths" below for how it differs from the simulated NTC thermistor option.
+**Where to start.** For what the project is and what it found, read "Objectives and engineering question", "Success criteria" and "Key results". To run it, go to "Getting Started". Each code folder has its own README with the details: [test/simulations/README.md](test/simulations/README.md), [test/plotting-tools/README.md](test/plotting-tools/README.md), [test/assembly/README.md](test/assembly/README.md), and [.kiro/README.md](.kiro/README.md) for the Kiro artefacts.
 
-The Uno's microcontroller is an ATmega328P, an 8-bit AVR chip. Its pins, memories, registers, clock and how to program it in assembly are in "The microcontroller: ATmega328P" below.
+## Objectives and engineering question
 
-## Two separate sensor paths
-This project has two temperature paths. They do not share hardware or firmware.
+A digital thermometer turns a temperature into a number. Somewhere along the way the value is rounded, so the number can only move in fixed steps. This project asks:
 
-| | DS18B20 (the build) | NTC thermistor (simulation only) |
-|---|---|---|
-| Status | Wired and run by `src/main.cpp` | Modeled in `test/simulations/sim_analog.cpp`. Not built, no firmware |
-| Sensor type | Digital temperature sensor | Analog resistor whose resistance depends on temperature |
-| Where A/D conversion happens | Inside the DS18B20 (12-bit ADC) | In the Uno's 10-bit ADC on A0 |
-| What the Uno receives | A digital temperature value over 1-Wire on D2 | A voltage from a divider on A0 |
-| Uno ADC used | No | Yes |
-| Conversion to °C | Done by the sensor (factory calibrated) | Done by the firmware (beta equation, needs calibration) |
-| Extra parts | 4.7 kΩ pull-up | 10 kΩ fixed resistor |
+> When an Arduino Uno reads an analogue temperature sensor, how much does the rounding inside its converter limit the reading, and how much of that can be recovered by adding a small, known amount of noise (dither) and averaging many readings?
 
-Both end the same way: the Uno writes °C and °F to the LCD over I2C. The thermistor chain is described in "Optional analog path: NTC thermistor". Everything else in this README about wiring, the LCD and firmware refers to the DS18B20 build, except the analog, dither and coupled simulations, which model the Uno ADC.
+The project has five objectives:
+
+1. **A working thermometer design.** Firmware for an Arduino Uno that reads a DS18B20 digital sensor once a second and shows the temperature on a small LCD screen and over USB.
+2. **Measure the rounding problem, in a model.** Model the alternative analogue design, an NTC thermistor read by the Uno's own converter, and express the rounding error in degrees Celsius.
+3. **Show what dither does, and what it costs.** Model dither and averaging, and compare the temperature estimate with and without it.
+4. **Check the idea at chip level.** Write the key routines in AVR Assembly, the processor's own instruction language, and run them on a simulated processor against the C++ models.
+5. **Make every result reproducible.** Every number in this README comes from a program in the repository, and automated checks rerun them.
+
+The first objective is the physical firmware path. Objectives 2 to 4 are modelled work: nothing in them has been built or measured. The two paths are kept apart throughout (see "System architecture").
+
+What each part contributes:
+
+| Part | Role in the project |
+|---|---|
+| ADC quantisation | The Uno's converter reports one of 1024 whole codes. Rounding to a code is the error being studied. |
+| Dithering | Adding a small known noise signal before conversion lets an average of many codes land between codes. |
+| Numerical simulation | C++ programs on a PC compute the chain from temperature to estimated temperature, with fixed random seeds, and write the results as CSV files and plots. |
+| C++ | The firmware, the shared models, the simulations, the unit tests and the simulator test harnesses. |
+| AVR Assembly | The NTC conversion, the dithered 64-sample reading and a 1 s timer tick written instruction by instruction, to show what the processor would actually execute and how many clock cycles it takes. |
+| Arduino Uno | The target board. Its ATmega328P processor runs the firmware and is the chip that the Assembly programs and the simulator model. |
+
+The name *Dithered IV* refers to the dithered input-voltage (IV) transfer characteristic of the converter: the relationship between the voltage at its input and the code it outputs, with and without dither.
+
+### Terms and abbreviations
+
+| Term | Meaning |
+|---|---|
+| ADC | Analogue-to-digital converter. Turns a voltage into a whole number (a code). The Uno's ADC has 10 bits, so codes 0 to 1023. |
+| LSB | Least significant bit: one step of the ADC, 5 V / 1024 = 4.883 mV here. |
+| Quantisation | Rounding a continuous value to the nearest available step. |
+| Dither | A small noise signal of known size and shape added before quantisation. |
+| TPDF | Triangular probability density function: the shape of the dither used here, the sum of two independent uniform random values. |
+| Oversampling | Taking many conversions (64 here) and averaging them into one reading. |
+| RMS | Root mean square: a typical size of an error, the square root of the mean squared error. |
+| NTC thermistor | Negative temperature coefficient thermistor: a resistor whose resistance falls as it warms. |
+| DS18B20 | A digital temperature sensor that does its own conversion and sends the result over a one-wire bus (1-Wire). |
+| ATmega328P | The 8-bit AVR microcontroller (a small processor with memory and peripherals on one chip) on the Arduino Uno. |
+| I2C | Inter-Integrated Circuit: a two-wire bus, used here for the LCD. |
+| LCD | Liquid-crystal display, here 16 characters by 2 lines behind a PCF8574 I2C adapter. |
+| PWM | Pulse-width modulation: a digital output switched on and off with an adjustable duty cycle. |
+| LFSR | Linear-feedback shift register: a simple pseudo-random number generator used by the Assembly dither. |
+| simavr | An open-source simulator of AVR microcontrollers [1]. |
+| Host-tested | Compiled and tested on a PC against stand-ins (mocks) for the Arduino libraries, not run on a board. |
+| CSV, SVG | Comma-separated values (data files) and Scalable Vector Graphics (the plot files). |
+| CI | Continuous integration: GitHub Actions reruns the checks on every push. |
+
+## Success criteria
+
+The project counts as successful when all of these hold:
+
+1. **The firmware logic is correct in every tested case.** This includes a missing or failed sensor, when the firmware runs on a PC against stand-in hardware.
+2. **The shared models give known values.** The formulas for the thermistor, the converter and the dither reproduce known values and agree with independent calculations.
+3. **The simulations are reproducible.** Every simulation produces exactly the same output files each time it runs.
+4. **Dither helps in the model, everywhere in the range.** With dither and 64-sample averaging, the typical (RMS) temperature error is less than a third of the error without dither, at each 10 °C step from -10 to 120 °C.
+5. **The chip-level code matches the reference.** Run on a simulated ATmega328P, the Assembly NTC conversion and the dithered reading give exactly the same results as their C++ references, and the Assembly 1 s timer tick keeps exact 1 s periods.
+6. **The chip-level dither behaves like the theory.** The dither the Assembly code produces has the intended size and shape, and its averaged error is close to the C++ model and the theoretical value.
+7. **Clock-cycle counts are right.** The simulator charges the number of cycles the datasheet gives for each instruction in the README's cycle table, so the timing figures in this README hold.
+8. **The documentation is checked.** File references, register tables and the key numbers in this README are checked automatically against the code and the generated data.
+9. **A fresh copy builds and passes.** With the pinned tool versions, a clean clone passes every check, locally and in CI.
+
+## How the project meets its success criteria
+
+Status words: **Met (host-tested)**, the firmware passed on a PC against mocks; **Met (simulated)**, the result comes from a model or from simavr; **Met**, the check is about the repository itself; **Not met**, with the reason.
+
+| Criterion | Implementation/evidence | Verification method | Status | Limitations |
+|---|---|---|---|---|
+| 1. Firmware logic | `src/main.cpp`, `src/temperature.h`; tests in `test/unit/test_firmware.cpp` (the unmodified sketch against `test/mock/` and a fake clock) and `test/unit/test_temperature.cpp` | `make test-cpp` | Met (host-tested) | Not built with PlatformIO and not run on a board. The host `millis()` is 64-bit, so the 49.7-day wrap is not exercised. |
+| 2. Shared models | `test/simulations/analog_models.h` and the other model headers; `test/unit/test_analog_models.cpp`, `test_models.cpp`, `test_supply_battery.cpp`, `test_timer_model.cpp`, `test_sampling_model.cpp` | `make test-cpp` | Met | Shows the code implements the formulas. It does not show that the formulas describe real parts. |
+| 3. Reproducible simulations | Every `test/simulations/sim_*.cpp`; fixed seeds (12345, LFSR `0xACE1`); committed CSVs in `test/plots/` | `make test-sims` reruns every simulation and requires byte-identical CSVs; `test/unit/test_make_svg.py` requires the SVGs to regenerate identically | Met | Reproducible on the tested Ubuntu toolchain. Other compilers or C++ libraries could change the random sequence. |
+| 4. Dither helps everywhere | `test/simulations/sim_dither_temperature.cpp`, `test/plots/dither_temperature_range.csv`; at 100 °C the RMS error falls from 0.1622 °C to 0.0338 °C | `test_dither_is_better_everywhere_in_the_csv` in `test/unit/test_docs.py`; README numbers recomputed by `TestDitherTemperatureSection` | Met (simulated) | Ideal converter with no noise or nonlinearity, beta-model thermistor, assumed values. Resolution, not accuracy. |
+| 5. Assembly matches C++ | `test/assembly/ntc_lookup.S` against `ntc_fixed.h` (0 mismatches over all 1024 codes); `adc_oversample.S` against `adc_oversample_ref.h` (sums and dither sequence identical on a 401-point sweep); `timer_tick.S` (CTC, prescaler 1024, `OCR1A` = 15624: interrupts exactly 16,000,000 cycles apart with the CPU idle) | `make test-asm` (simavr harnesses) | Met (simulated) | simavr is a simulator, not hardware. Its own ADC arithmetic is bypassed (see "Modelled path"). Nothing was flashed to a chip. |
+| 6. Assembly dither | `adc_oversample.S` LFSR dither: rms 0.408 LSB, mean +0.001 LSB, averaged error 0.0651 LSB rms against 0.0598 LSB (C++ model) and 0.0625 LSB (theory) | `make test-asm` (`adc_harness` checks size, shape, correlation and error) | Met (simulated) | The analog dither network (PWM, RC filter, summing resistor) is a harness assumption and has not been built. |
+| 7. Cycle counts | `test/assembly/instr_timing.S`, `blink.S`; table in "Clock and clock cycles" | `make test-asm` (`cycles_harness`) | Met (simulated) | Checks simavr against the datasheet values, not a real chip. |
+| 8. Documentation checked | `test/unit/test_docs.py` (links, backticked file names, register tables against the avr-gcc header, `blink.S` commands, the dither numbers); `test/unit/test_kiro_artifacts.py` | `make test-py` | Met | Prose claims without a number or a file name are reviewed by hand only. |
+| 9. Fresh copy passes | `Makefile`, `pyproject.toml`, `uv.lock`, `.github/workflows/ci.yml` | `make setup`, `make doctor`, `make test`, `make lint`, `make format-check`, locally and in a clean copy; GitHub Actions runs the same sequence | Met | Tested on Ubuntu only. |
+
+## Key results
+
+All results below are modelled, simulated or host-tested. None is a physical measurement.
+
+| Result | Value | Kind | Evidence |
+|---|---|---|---|
+| One ADC code, as a temperature, on the modelled NTC divider | 0.088 °C at 25 °C, 0.359 °C at 85 °C, 0.565 °C at 100 °C | Modelled | Beta model; recomputed by `TestDitherTemperatureSection` in `test/unit/test_docs.py` |
+| RMS temperature error at 100 °C, no dither vs dither with 64 samples | 0.1622 °C vs 0.0338 °C | Modelled | `test/plots/dither_temperature_range.csv` |
+| RMS error of the ADC reading over an 8 LSB sweep, no dither vs dither | 0.2886 LSB vs 0.0598 LSB (C++ model), 0.0651 LSB (Assembly on simavr) | Modelled / simulated | `test/plots/dither.csv`, `make test-asm` |
+| Integer NTC lookup in Assembly | Exact match with its C++ reference for all 1024 codes, 66 clock cycles | Simulated | `make test-asm` |
+| Timer1 tick in Assembly | 20 consecutive interrupts exactly 16,000,000 cycles (1 s) apart with the CPU idle | Simulated | `make test-asm` |
+| Firmware | All host tests pass, including sensor-error cases | Host-tested | `make test-cpp` |
+
+The next two sections show where the temperature result comes from, first in degrees Celsius and then in ADC steps.
 
 ## Why dithering matters for a temperature reading (modeled, NTC path only)
 
@@ -97,8 +177,8 @@ These plots model the Uno's 10-bit ADC. The DS18B20 build does not use that ADC,
 *Averaged error vs input voltage on one graph: up to 0.5 LSB without dither, about 0.2 LSB or less with dither.*
 
 ### Interpretation
-- Without dither the ADC is a staircase. A steady input gives the same code on every sample, so averaging 64 samples returns the same staircase. The error is a sawtooth that reaches 0.5 LSB (2.44 mV) and has 0.289 LSB rms, however many samples are averaged.
-- With dither, noise of a known size moves the input across code boundaries. The code then flips between neighbouring values in proportion to where the input sits between the steps, and the 64-sample average follows the true input. The error drops to 0.060 LSB rms and 0.21 LSB max (0.29 mV rms), about 4.8 times lower in rms.
+- Without dither the ADC is a staircase. A steady input gives the same code on every sample, so averaging 64 samples returns the same staircase. The error is a sawtooth that reaches 0.5 LSB (2.44 mV) and has 0.289 LSB rms, however many samples are averaged. That is the 1/√12 LSB of a uniformly distributed rounding error [2].
+- With dither, noise of a known size moves the input across code boundaries [3]. The code then flips between neighbouring values in proportion to where the input sits between the steps, and the 64-sample average follows the true input. The error drops to 0.060 LSB rms and 0.21 LSB max (0.29 mV rms), about 4.8 times lower in rms.
 - On a TMP36 that is 0.14 °C rms without dither and 0.03 °C rms with it. The remaining error is random noise from the dither itself. Per sample, the quantizer error (0.289 LSB rms) and the dither (0.408 LSB rms) add to 0.5 LSB rms, and averaging 64 samples divides that by √64 = 8, which gives 0.0625 LSB. This matches the simulated 0.060 to 0.062.
 - Dither improves resolution and linearity (the staircase goes away). It does not improve accuracy. Gain, offset, reference error and the sensor's own tolerance are unchanged and are usually larger than 0.1 °C.
 
@@ -106,7 +186,7 @@ These plots model the Uno's 10-bit ADC. The DS18B20 build does not use that ADC,
 Pros:
 - Removes the staircase and cuts the rms error by about 4.8 times in simulation.
 - Needs no change to the sensor or divider. It is a signal added at the ADC input plus averaging in firmware.
-- Triangular dither makes the error power independent of where the input sits between steps. A uniform ±0.5 LSB dither would not.
+- Triangular dither makes the error power independent of where the input sits between steps [4]. A uniform ±0.5 LSB dither would not.
 - ±1 LSB peak is small, so the signal stays well inside the ADC range away from the rails.
 
 Cons:
@@ -119,11 +199,53 @@ Cons:
 
 Both plots are regenerated by the commands in "Commands: what to run to generate or regenerate what" (`sim_dither` in `test/simulations/`, then `python3 make_svg.py` in `test/plotting-tools/`).
 
+## System architecture
+
+The repository holds two technical paths that share no hardware and no firmware:
+
+```
+Physical firmware path   (implemented, host-tested, not yet run on a board)
+
+  DS18B20 sensor --1-Wire, D2--> ATmega328P on the Arduino Uno --I2C, A4/A5--> 16x2 LCD (PCF8574 backpack)
+                                  src/main.cpp, src/temperature.h  \--USB serial, 9600 baud--> PC
+
+Modelled path            (simulations and simulator only, nothing built)
+
+  NTC model -> divider voltage -> ADC model (+ TPDF dither) -> 64-sample average -> temperature estimate
+  C++ models and simulations in test/simulations/, results in test/plots/
+        |
+        +--> AVR Assembly routines in test/assembly/, run on simavr and compared with C++ references
+```
+
+## Two separate sensor paths
+This project has two temperature paths. They do not share hardware or firmware.
+
+| | DS18B20 (the build) | NTC thermistor (simulation only) |
+|---|---|---|
+| Status | Implemented in `src/main.cpp`. Host-tested, not yet wired or run on a board | Modeled in `test/simulations/sim_analog.cpp`. Not built, no firmware |
+| Sensor type | Digital temperature sensor | Analog resistor whose resistance depends on temperature |
+| Where A/D conversion happens | Inside the DS18B20 (12-bit ADC) | In the Uno's 10-bit ADC on A0 |
+| What the Uno receives | A digital temperature value over 1-Wire on D2 | A voltage from a divider on A0 |
+| Uno ADC used | No | Yes |
+| Conversion to °C | Done by the sensor (factory calibrated) | Done by the firmware (beta equation, needs calibration) |
+| Extra parts | 4.7 kΩ pull-up | 10 kΩ fixed resistor |
+
+Both end the same way: the Uno writes °C and °F to the LCD over I2C. The thermistor chain is described in "Optional analog path: NTC thermistor". Everything else in this README about wiring, the LCD and firmware refers to the DS18B20 build, except the analog, dither and coupled simulations, which model the Uno ADC.
+
+## Physical firmware path: DS18B20 on the Arduino Uno
+
+This is the build intended for real hardware. `src/main.cpp` is an Arduino sketch. Once a second it reads a DS18B20 at 12-bit resolution (0.0625 °C steps [5]) and writes °C and °F to a 16x2 LCD and to the serial port at 9600 baud. A reading of -127.0 °C (sensor disconnected) or 85.0 °C (the sensor's power-on value) is shown as "Sensor error". The hardware-independent logic (error check, unit conversion, line formatting) is in `src/temperature.h`.
+
+- **Verified:** host-tested. `test/unit/test_firmware.cpp` compiles the unmodified sketch against mocks of the Arduino libraries in `test/mock/` with a fake clock, and `test/unit/test_temperature.cpp` tests the pure logic (`make test-cpp`).
+- **Not verified:** the PlatformIO build, the upload, and behaviour on a real Uno, DS18B20 and LCD. See "Build and upload".
+
+The Uno is Arduino's ATmega328P board [6], [7]. The sections below cover the parts, the wiring, the microcontroller and the converters.
+
 ## Parts
 - Arduino Uno
 - DS18B20 (TO-92 or waterproof probe)
 - 4.7 kΩ resistor (pull-up)
-- 16x2 LCD with I2C backpack (PCF8574, address 0x27 or 0x3F)
+- 16x2 LCD with I2C backpack (PCF8574 I/O expander [8], address 0x27 or 0x3F)
 
 ## Wiring
 | DS18B20 | Uno |
@@ -271,6 +393,7 @@ Reading the figure: the only analog-to-digital conversion in this build happens 
 The Arduino Uno's brain is an ATmega328P, an 8-bit AVR microcontroller. The firmware in `src/main.cpp` runs on it, and every pin, timer and serial port in this project belongs to it. This section covers what is on the chip, where the project's pins go, the register names and widths, the clock, and how to program the chip in assembly.
 
 ### Key facts
+Figures from the datasheet [9], except the Uno's clock and bootloader [6], [7].
 
 | | ATmega328P on the Uno |
 |---|---|
@@ -454,11 +577,11 @@ The CPU also has registers that are not in the address space: the 14-bit program
 Access rules worth knowing: for a 16-bit timer register write the high byte first, then the low byte; read the low byte first, then the high byte. For the ADC read `ADCL` first, then `ADCH`. On the chip, writing a 1 to a `PINx` bit toggles the matching `PORTx` bit.
 
 ### Clock and clock cycles
-The Uno clocks the ATmega328P at 16 MHz from a ceramic resonator, so one clock cycle lasts 1 / 16 MHz = 62.5 ns and 1 ms is 16,000 cycles. A ceramic resonator is typically accurate to only about ±0.5 % (5000 ppm), against tens of ppm for a crystal, so the simulations here, which assume exactly 16 MHz, count ideal cycles and a real board's clock will be a little off. Every time in this project is counted in cycles of that clock.
+The Uno clocks the ATmega328P at 16 MHz from a ceramic resonator [7], so one clock cycle lasts 1 / 16 MHz = 62.5 ns and 1 ms is 16,000 cycles. A ceramic resonator is typically accurate to only about ±0.5 % (5000 ppm) [10], against tens of ppm for a crystal, so the simulations here, which assume exactly 16 MHz, count ideal cycles and a real board's clock will be a little off. Every time in this project is counted in cycles of that clock.
 
-- **The CPU:** the AVR fetches the next instruction while it executes the current one, so simple instructions finish in 1 cycle. Memory access, multiplies, branches that are taken, and calls take 2 to 4. The table below lists the instructions used in this project's assembly. The counts agree with the datasheet's instruction set summary, and `make test-asm` runs each instruction on the simulated chip and fails if simavr charges a different count.
+- **The CPU:** the AVR fetches the next instruction while it executes the current one, so simple instructions finish in 1 cycle. Memory access, multiplies, branches that are taken, and calls take 2 to 4. The table below lists the instructions used in this project's assembly. The counts agree with the datasheet's instruction set summary [9] and the instruction set manual [11], and `make test-asm` runs each instruction on the simulated chip and fails if simavr charges a different count.
 - **Peripheral clocks are divided from the CPU clock:** a timer counts CPU cycles divided by its prescaler. Timer1 with prescaler 1024 and `OCR1A` = 15624 counts 1024 x 15625 = 16,000,000 cycles per period, which is exactly 1 s. The ADC clock is the CPU clock divided by 128, so 125 kHz, and one conversion takes 13 ADC clocks = 1664 CPU cycles = 104 µs.
-- **Interrupts:** the datasheet gives 4 cycles to start an interrupt and 4 for `reti`. In the simulation, with the CPU busy in a loop, the time between two Timer1 interrupts varied by 2 cycles around 16,000,000 and did not drift.
+- **Interrupts:** the datasheet gives 4 cycles to start an interrupt and 4 for `reti` [9]. In the simulation, with the CPU busy in a loop, the time between two Timer1 interrupts varied by 2 cycles around 16,000,000 and did not drift.
 - **Working example:** `test/assembly/blink.S` toggles PB5 with nothing but counted loops. Its toggle period is 128 x 62500 + 132 = 8,000,132 cycles = 500.008 ms, worked out by hand in the file and confirmed on the simulator.
 - **Measured on the simulator in this project:** the NTC lookup takes 66 cycles (4.1 µs). A 64-sample ADC reading takes 107,928 cycles (6.75 ms), or 116,308 cycles (7.27 ms) with the LFSR dither.
 
@@ -510,7 +633,7 @@ What to run, and for what (from the repository root):
 | `avrdude -p m328p -c arduino -P /dev/ttyACM0 -b 115200 -U flash:w:blink.hex:i` | Upload to a real Uno through its bootloader (`sudo apt install avrdude`). **Not run in this project: there was no board.** The port name depends on your system |
 
 Conventions used in this project's assembly:
-- **Registers and arguments:** the `avr-gcc` calling convention, so a routine can be called from C. Arguments go in r25:r24 (then r23:r22, ...), the 16-bit result comes back in r25:r24, r18-r27, r30, r31 and r0 may be changed, r2-r17 and r28-r29 must be preserved, and r1 must be zero on return. A `mul` leaves a result in r1:r0, so clear r1 afterwards with `clr r1`.
+- **Registers and arguments:** the `avr-gcc` calling convention [12], so a routine can be called from C. Arguments go in r25:r24 (then r23:r22, ...), the 16-bit result comes back in r25:r24, r18-r27, r30, r31 and r0 may be changed, r2-r17 and r28-r29 must be preserved, and r1 must be zero on return. A `mul` leaves a result in r1:r0, so clear r1 afterwards with `clr r1`.
 - **Constants:** `lo8(x)` and `hi8(x)` give the low and high byte of a constant. `.equ` names a number. Labels that start with `.L` stay local to the file.
 - **Memory:** `.section .text` is code in flash, `.section .bss` with `.skip n` reserves n bytes of SRAM starting at 0x0100, and a table in flash is read with `lpm`.
 - **Interrupts:** a program that uses them needs a vector table of 26 four-byte `jmp` instructions at address 0, in a `.section .vectors`. The Timer1 compare A vector is number 11, at byte address 0x2C. `test/assembly/timer_tick.S` shows a full table.
@@ -525,9 +648,9 @@ To read the assembly the compiler made for the Arduino firmware, build it with `
 
 | | Bits | Details |
 |---|---|---|
-| Uno ADC (ATmega328P) | 10 | Successive approximation, 6 channels (A0-A5), counts 0-1023. Default reference is 5 V (AVCC), so 1 LSB is about 4.88 mV. Optional 1.1 V internal reference gives about 1.07 mV per LSB, or use an external AREF. `analogRead()` takes about 104 µs at the default prescaler. |
+| Uno ADC (ATmega328P) | 10 | Successive approximation, 6 channels (A0-A5), counts 0-1023. Default reference is 5 V (AVCC), so 1 LSB is about 4.88 mV. Optional 1.1 V internal reference gives about 1.07 mV per LSB, or use an external AREF. `analogRead()` takes about 104 µs at the default prescaler [9]. |
 | Uno DAC | none | The Uno has no true DAC. `analogWrite()` gives 8-bit PWM (0-255) on pins 3, 5, 6, 9, 10, 11. An RC low-pass filter turns it into an approximate analog voltage. |
-| DS18B20 internal ADC | 9 to 12 (configurable) | Steps of 0.5, 0.25, 0.125, 0.0625 °C. Conversion takes up to 93.75, 187.5, 375, 750 ms. The firmware sets 12 bits (`SENSOR_RESOLUTION = 12` in `src/main.cpp`). |
+| DS18B20 internal ADC | 9 to 12 (configurable) | Steps of 0.5, 0.25, 0.125, 0.0625 °C. Conversion takes up to 93.75, 187.5, 375, 750 ms [5]. The firmware sets 12 bits (`SENSOR_RESOLUTION = 12` in `src/main.cpp`). |
 
 - The current firmware does not use the Uno's ADC. The DS18B20 digitizes the temperature itself and sends it over 1-Wire.
 - The Uno ADC matters only if you add an analog sensor (TMP36, LM35, NTC thermistor), modeled in `test/simulations/sim_analog.cpp`. For TMP36 and LM35 one count is about 0.49 °C.
@@ -546,6 +669,29 @@ The ultimate energy source is mains AC (the wall outlet). The step-down and rect
 - Measuring mains is a different use case, and there a step-down/isolation stage does sit before the ADC: a voltage transformer module (e.g. ZMPT101B) or a current transformer clamp, with a burden resistor, a DC bias to mid-rail (about 2.5 V), and an anti-alias filter.
 - **Warning:** never connect mains directly to the Uno or this circuit. Mains work needs certified isolated modules and proper safety care.
 
+## Notes on the DS18B20 build
+- If the LCD is blank, adjust the contrast trimmer on the backpack, or change `LCD_ADDRESS` to `0x3F` in `src/main.cpp`.
+- "Sensor error" means the DS18B20 is disconnected or the pull-up is missing.
+- The DS18B20 is specified as accurate to ±0.5 °C from -10 to +85 °C [5]. That is the datasheet value, not a measurement made here. Keep the sensor away from the Uno's regulator, which warms the air around it.
+
+## Modelled path: NTC thermistor, ADC quantisation and dithering
+
+Nothing in this path has been built, wired or calibrated. It consists of:
+
+| Component | Where | What it is |
+|---|---|---|
+| NTC thermistor model | `test/simulations/analog_models.h` | Beta model, 10 kΩ at 25 °C, B = 3950 K, in a divider with 10 kΩ. The beta model is a simplified form of the thermistor equation of Steinhart and Hart [13]. |
+| ADC quantisation model | `analog::adcCode` | Ideal 10-bit converter, 5 V reference, rounds to the nearest of 1024 codes and clamps to 0 to 1023, based on the datasheet's transfer function ADC = V_in · 1024 / V_ref [9]. |
+| Dither generation | `analog::Dither` (C++), LFSR in `test/assembly/adc_oversample.S` | TPDF dither of ±1 LSB peak, 0.408 LSB rms. |
+| Oversampling and averaging | `analog::ditheredAverageCounts`, `adc_oversample64` | 64 conversions per reading, averaged (C++) or summed (Assembly, 6 fractional bits). |
+| Temperature estimate | `analog::ntcTemperatureFromCode`, `analog::ntcTemperatureFromCounts` | The inverse of the divider and the beta model, for whole codes and for averaged counts. |
+| Simulations and outputs | `test/simulations/sim_*.cpp`, `test/plots/*.csv`, `test/plots/*.svg` | See [test/simulations/README.md](test/simulations/README.md) and [test/plotting-tools/README.md](test/plotting-tools/README.md). |
+| AVR Assembly and harnesses | `test/assembly/` | See [test/assembly/README.md](test/assembly/README.md). |
+
+**How the C++ references, the Assembly and simavr relate.** The NTC lookup and the dithered reading each have a C++ reference that computes the same integer result bit for bit. A harness written in C++ loads the assembled program into simavr [1], sets the input registers, runs the simulated ATmega328P until it reaches a stop address, and compares the result with the reference. The Timer1 tick has no bit-exact reference: its harness checks the interrupt spacing in clock cycles and compares the polling and interrupt timing with the C++ sampling and timer models. It also checks the avr-gcc calling convention [12] and counts clock cycles.
+
+What simavr validates: the instruction semantics, the cycle counts, and the behaviour of the timers and interrupts as simavr implements them. What it does not validate: anything analogue. simavr has no circuit model, and its ADC converts whole millivolts with `mV * 1023 / vref`, truncated. So the harness plays the analogue circuit and injects the ADC codes that the project's own model computes. simavr is a simulator: agreement with it is not evidence about a real chip.
+
 ## Optional analog path: NTC thermistor (modeled, not built)
 This is not what the firmware does. It describes what an NTC thermistor build would do, using the model in `test/simulations/sim_analog.cpp`.
 
@@ -557,7 +703,7 @@ Signal chain:
 2. The NTC sits in a divider, 5 V -- NTC -- A0 -- 10 kΩ -- GND. One current flows through both resistors: I = 5 V / (R_ntc + 10 kΩ).
 3. The voltage at A0 is the drop across the fixed resistor: V = I × 10 kΩ = 5 V × 10k / (10k + R_ntc). It rises with temperature.
 4. The ADC turns V into counts = round(V / 5 V × 1024), clamped to 0-1023. One count is 4.88 mV.
-5. The firmware inverts the chain: V = counts × 5 / 1024, R_ntc = 10k × (5 − V) / V, then T = 1 / (1/298.15 + ln(R_ntc / 10k) / B) − 273.15, with B = 3950 and 10 kΩ at 25 °C (beta model).
+5. The firmware inverts the chain: V = counts × 5 / 1024, R_ntc = 10k × (5 − V) / V, then T = 1 / (1/298.15 + ln(R_ntc / 10k) / B) − 273.15, with B = 3950 and 10 kΩ at 25 °C (beta model, a simplified form of the Steinhart-Hart equation [13]).
 6. The Uno writes the result to the LCD over I2C, as it does now. The LCD only sees digital data.
 
 The microcontroller measures voltage, not current. The current is not sensed. It follows from the resistances and sets the voltage.
@@ -581,167 +727,14 @@ Modeled values, 10 kΩ NTC (B = 3950), 10 kΩ fixed, 5 V, 10-bit ADC:
 ![NTC calibration curve: temperature vs voltage at A0](test/plots/ntc_calibration.svg)
 
 - The curve is nonlinear. The slope is about 0.047 V/°C near 0 °C and about 0.037 V/°C near 50 °C in this divider, so one count is about 0.10 °C at 0 °C and 0.13 °C at 50 °C. The quantization error stays within about 0.06 °C from -10 to 50 °C.
-- The curve comes from the beta model, not from measurements. A real part differs by its tolerance. For a real build, calibrate against a reference thermometer (for example the DS18B20) at two or more temperatures and fit R25 and B, or use the Steinhart-Hart equation with three points.
+- The curve comes from the beta model, not from measurements. A real part differs by its tolerance. For a real build, calibrate against a reference thermometer (for example the DS18B20) at two or more temperatures and fit R25 and B, or use the Steinhart-Hart equation with three points [13].
 - Current is about 73-368 µA over this range, so the power in the NTC (I² × R) is about 0.3-0.6 mW, which heats a small bead measurably. The model ignores this here. The coupled model estimates it separately.
 - Regenerate: `./sim_analog` (in `test/simulations/`) writes `test/plots/analog.csv` (columns `ntc_R_ohm`, `ntc_I_uA`, `ntc_V`, `ntc_cnt`, `ntc_T_rec_C`), then `python3 make_svg.py` (in `test/plotting-tools/`).
 
-## Repository layout
-```
-src/                     Firmware: main.cpp (Arduino sketch) and temperature.h (hardware-independent logic)
-platformio.ini           PlatformIO build configuration for the Uno
-test/
-  simulations/           Host simulations (C++) and the shared model headers they use
-  plotting-tools/        Scripts that turn simulation CSVs into figures (make_svg.py, plots.gp)
-  assembly/              AVR assembly for the ATmega328P, run on simavr and checked against the C++ models
-  plots/                 CSV data written by the simulations and the figures built from it
-  unit/                  Unit tests (C++ and Python), including the documentation link check
-  mock/                  Arduino library stand-ins for host builds of the firmware
-Makefile                 make test, lint, format-check, setup, doctor
-pyproject.toml, uv.lock  Python dev tools and their pinned versions
-.github/workflows/       CI
-```
-
-Each code folder has its own README: [test/simulations/README.md](test/simulations/README.md), [test/plotting-tools/README.md](test/plotting-tools/README.md) and [test/assembly/README.md](test/assembly/README.md).
-
-## Prerequisites
-Tested on Ubuntu. Running the firmware simulations and tests needs these system packages. `make doctor` checks them and prints the install command for anything missing.
-
-| Needed for | Package or tool | Install on Ubuntu |
-|---|---|---|
-| Simulations and C++ tests | `g++` (C++17), `make` | `sudo apt install g++ make` |
-| Python scripts and tests | `python3` (3.10 or newer) | `sudo apt install python3` |
-| Lint (C++) | `cppcheck` | `sudo apt install cppcheck` |
-| AVR assembly tests | `avr-gcc`, `binutils-avr`, `avr-libc`, `simavr`, `libsimavr-dev` | `sudo apt install gcc-avr binutils-avr avr-libc simavr libsimavr-dev` |
-| Python environment | `uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` (or `pipx install uv`) |
-| Lint and format | `ruff`, `clang-format`, `clang-tidy` | Installed into `.venv` by `make setup`. Versions are pinned in `uv.lock`. |
-| Uploading to the board | PlatformIO (`pio`) | See "Build and upload". Not needed for the simulations or tests. |
-| Uploading assembly to a real Uno (optional) | `avrdude` | `sudo apt install avrdude`. See "Programming it in assembly". Not needed for the tests |
-| Optional plots | `gnuplot` | `sudo apt install gnuplot`. Only for `test/plotting-tools/plots.gp`. |
-
-One-time setup from the repository root:
-
-    sudo apt install g++ make python3 cppcheck gcc-avr binutils-avr avr-libc simavr libsimavr-dev
-    make setup
-    make doctor
-
-## Tests and lint
-Run from the repository root.
-
-| Command | What it does |
-|---|---|
-| `make doctor` | Checks that every required tool is installed. |
-| `make setup` | Runs `uv sync --locked`: creates `.venv` with the exact tool versions in `uv.lock`. Needs network access once. |
-| `make test` | Runs everything below. |
-| `make test-cpp` | Builds and runs every C++ unit test in `test/unit/` (firmware logic, firmware against mocks, and the shared simulation models). |
-| `make test-sims` | Reruns every `test/simulations/sim_*.cpp` simulation in a scratch folder and fails if any CSV it writes differs from the committed one in `test/plots/`. About 5 s. |
-| `make test-tables` | Fails if the generated NTC table files in `test/assembly/` differ from what the generator writes now. `make tables` regenerates them. |
-| `make test-asm` | Assembles the AVR routines in `test/assembly/` and runs them on a simulated ATmega328P (simavr): the NTC lookup for every ADC code, the 64-sample dithered ADC reading on a 401-point sweep, and the Timer1 tick against `millis()` polling (about 15 s), plus the clock cycles of each instruction and the `blink.S` example. The first two must match their C++ references exactly, and all three must agree with the results in this README. |
-| `make test-py` | Runs the Python tests: `test_make_svg.py` (plot generator and committed figures) and `test_docs.py` (every link and file name in the READMEs, and the register tables against the avr-gcc header). |
-| `make lint` | Runs clang-tidy and cppcheck on `src/`, `test/simulations/`, `test/assembly/` and `test/unit/`, and ruff on `test/`. |
-| `make format-check` | Fails if any C++ or Python file needs reformatting. `make format` fixes them. |
-
-To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv lock`, and commit `uv.lock`.
-
-- `src/temperature.h` holds the hardware-independent firmware logic (sensor error check, °C to °F, LCD line formatting). `src/main.cpp` calls it. The firmware tests run `main.cpp` unmodified against the mocks in `test/mock/`, with a fake clock.
-- The formulas the simulations share live in headers in `test/simulations/`, so each is defined once and unit tested:
-
-| Header | Contents | Used by |
-|---|---|---|
-| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled` |
-| `supply_model.h` | Assumed board currents, source and pull-up values, total rail current | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply` |
-| `models.h` | Series RLC supply rail and thermal RC chain (RK4) | `sim_transient_supply`, `sim_thermal`, `sim_coupled` |
-| `timer_model.h` | AVR timer compare-value search | `sim_timer` |
-| `battery_model.h` | Duty-cycle average current and battery life | `sim_battery` |
-| `sampling_model.h` | Polling vs Timer1-flag sampling on a fake clock | `sim_sampling` |
-
-- `test/assembly/` holds AVR assembly programs that run on simavr and are checked against the C++ models: an integer NTC lookup (exact match with its C++ reference for all 1024 ADC codes, within 0.07 °C of the floating point model between -10 and 50 °C), a 64-sample ADC reading with LFSR dither, and a Timer1 1 Hz tick compared with `millis()` polling. See [test/assembly/README.md](test/assembly/README.md).
-- The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.
-- Changing a model or an assumption changes the simulation output, and `make test-sims` then fails until the CSVs in `test/plots/` are regenerated and committed on purpose (see the commands below, then `make_svg.py`).
-- The `main()` of each `sim_*.cpp` (printing and CSV writing) is checked by the CSV comparison only, not by unit tests.
-- GitHub Actions (`.github/workflows/ci.yml`) runs `make test`, `make lint` and `make format-check` on every push to `main` and on pull requests.
-
-## Commands: what to run to generate or regenerate what
-The code is split into two folders, and `test/plots/` holds the data and figures that connect them:
-
-| Folder | Role | Run commands from |
-|---|---|---|
-| `test/simulations/` | Simulation programs (C++). Write CSV data to `test/plots/`. See `test/simulations/README.md`. | `test/simulations/` |
-| `test/plotting-tools/` | Plot generators. Read the CSVs and write SVG (or PNG) figures to `test/plots/`. See `test/plotting-tools/README.md`. | `test/plotting-tools/` for `plots.gp`; `make_svg.py` works from any folder |
-
-Run every `g++` and `./sim_*` command from `test/simulations/`, not the project root. The simulations write to `test/plots/` and include `src/main.cpp` through relative paths, so running them from another folder fails.
-
-    cd test/simulations   # from the repository root
-
-Simulations (run in `test/simulations/`):
-
-| Command | Generates | Notes |
-|---|---|---|
-| `g++ -std=c++17 -Wall -I../mock -o sim sim.cpp && ./sim` | Table printed in the terminal (runs `src/main.cpp` against the mocks in `test/mock/`) | No files written. `-I../mock` is required. It may print a `-Wformat-truncation` warning from `src/main.cpp`; the build still succeeds. |
-| `g++ -std=c++17 -Wall -o sim_analog sim_analog.cpp && ./sim_analog` | `test/plots/analog.csv` (0.5 C steps) | Also prints the terminal table (10 C steps). |
-| `g++ -std=c++17 -Wall -o sim_supply sim_supply.cpp && ./sim_supply` | `test/plots/supply.csv` | |
-| `g++ -std=c++17 -Wall -o sim_dither sim_dither.cpp && ./sim_dither` | `test/plots/dither.csv` | ADC transfer with and without dither. |
-| `g++ -std=c++17 -Wall -o sim_dither_temperature sim_dither_temperature.cpp && ./sim_dither_temperature` | `test/plots/dither_temperature.csv`, `dither_temperature_hot.csv`, `dither_temperature_range.csv` | NTC temperature estimate with and without dither, in °C. |
-| `g++ -std=c++17 -Wall -o sim_transient_supply sim_transient_supply.cpp && ./sim_transient_supply` | `test/plots/inrush.csv`, `test/plots/loadstep.csv`, `test/plots/loadstep_summary.csv` | Power-up ringing and load step vs capacitor. Needs the shared headers in this folder. |
-| `g++ -std=c++17 -Wall -o sim_thermal sim_thermal.cpp && ./sim_thermal` | `test/plots/thermal.csv` | Bare TO-92 vs probe, step and self-heating. Needs the shared headers in this folder. |
-| `g++ -O2 -std=c++17 -Wall -o sim_coupled sim_coupled.cpp && ./sim_coupled` | `test/plots/coupled.csv` | Rail droop + self-heating + ADC. About 4 s with `-O2` (much slower without). Needs the shared headers in this folder. |
-| `g++ -std=c++17 -Wall -o sim_timer sim_timer.cpp && ./sim_timer` | `test/plots/timer.csv`, `test/plots/timer_sweep.csv` | Timer1/Timer2 compare-value arithmetic. Pure arithmetic, no `main.cpp`, no mocks. |
-| `g++ -std=c++17 -Wall -o sim_sampling sim_sampling.cpp && ./sim_sampling` | `test/plots/sampling.csv`, `test/plots/sampling_hist.csv` | Polling vs Timer1-flag sampling with a fake clock and seeded loop() pass times. No `main.cpp`, no mocks. |
-| `g++ -std=c++17 -Wall -o sim_battery sim_battery.cpp && ./sim_battery` | `test/plots/battery.csv` | Duty-cycle battery life estimate (assumed currents, 2000 mAh). Pure arithmetic, no `main.cpp`, no mocks. |
-
-Plotting (run in `test/plotting-tools/`):
-
-| Command | Generates | Notes |
-|---|---|---|
-| `python3 make_svg.py` | `test/plots/analog_voltage.svg`, `analog_counts.svg`, `analog_error.svg`, `ntc_current.svg`, `ntc_calibration.svg`, `supply_current.svg`, `supply_power.svg`, `dither_transfer.svg`, `dither_error.svg`, `dither_compare.svg`, `dither_temperature_estimate.svg`, `dither_temperature_estimate_hot.svg`, `dither_temperature_resolution.svg`, `inrush_voltage.svg`, `inrush_current.svg`, `loadstep_dip.svg`, `loadstep_peak.svg`, `loadstep_settle.svg`, `thermal_step.svg`, `thermal_lag.svg`, `thermal_selfheat.svg`, `coupled_rail.svg`, `coupled_tmp36_stack.svg`, `coupled_total.svg`, `timer_error.svg`, `timer_reach.svg`, `sampling_interval.svg`, `sampling_drift.svg`, `sampling_hist.svg`, `battery_life.svg`, `battery_life_log.svg` | Standard library only. Only reads the CSVs, so the CSVs must already exist. |
-| `gnuplot plots.gp` | PNG versions of the analog and supply plots in `test/plots/` | Optional. Needs gnuplot (`sudo dnf install gnuplot` or `yum install gnuplot` on Amazon Linux/RHEL). Not run yet. Does not cover the dither, transient, thermal or coupled plots. |
-
-Firmware (run from the project root):
-
-| Command | Does | Notes |
-|---|---|---|
-| `pio run -t upload`, `pio device monitor` | Firmware upload and serial monitor | Run from the project root. See "Build and upload". |
-
-Regenerate everything (SVGs):
-
-    cd test/simulations
-    g++ -std=c++17 -Wall -o sim_analog sim_analog.cpp && ./sim_analog
-    g++ -std=c++17 -Wall -o sim_supply sim_supply.cpp && ./sim_supply
-    g++ -std=c++17 -Wall -o sim_dither sim_dither.cpp && ./sim_dither
-    g++ -std=c++17 -Wall -o sim_transient_supply sim_transient_supply.cpp && ./sim_transient_supply
-    g++ -std=c++17 -Wall -o sim_thermal sim_thermal.cpp && ./sim_thermal
-    g++ -O2 -std=c++17 -Wall -o sim_coupled sim_coupled.cpp && ./sim_coupled
-    g++ -std=c++17 -Wall -o sim_timer sim_timer.cpp && ./sim_timer
-    g++ -std=c++17 -Wall -o sim_sampling sim_sampling.cpp && ./sim_sampling
-    g++ -std=c++17 -Wall -o sim_battery sim_battery.cpp && ./sim_battery
-    cd ../plotting-tools
-    python3 make_svg.py
-
-What to rerun after a change:
-
-| You changed | Rerun |
-|---|---|
-| `sim_analog.cpp` | `sim_analog`, then `make_svg.py` |
-| `sim_supply.cpp` | `sim_supply`, then `make_svg.py` |
-| `sim_dither.cpp` | `sim_dither`, then `make_svg.py` |
-| `sim_dither_temperature.cpp` | `sim_dither_temperature`, then `make_svg.py` |
-| `sim_transient_supply.cpp` | `sim_transient_supply`, then `make_svg.py` |
-| `sim_thermal.cpp` | `sim_thermal`, then `make_svg.py` |
-| `sim_coupled.cpp` | `sim_coupled`, then `make_svg.py` |
-| `sim_timer.cpp` | `sim_timer`, then `make_svg.py` |
-| `sim_sampling.cpp` | `sim_sampling`, then `make_svg.py` |
-| `sim_battery.cpp` | `sim_battery`, then `make_svg.py` |
-| `models.h` (shared RLC and thermal models, package values) | all three of `sim_transient_supply`, `sim_thermal`, `sim_coupled`, then `make_svg.py` |
-| `analog_models.h` | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled`, then `make_svg.py` |
-| `supply_model.h` | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply`, then `make_svg.py` |
-| `timer_model.h`, `battery_model.h` or `sampling_model.h` | `sim_timer`, `sim_battery` or `sim_sampling` respectively, then `make_svg.py` |
-| `make_svg.py` (plot styling, titles, colors) | `make_svg.py` only |
-| `plots.gp` | `gnuplot plots.gp` only |
-| `src/main.cpp` or `test/mock/*` | `sim` (the three plot sims do not use `main.cpp`, so the CSVs and SVGs stay the same) |
-
-## Plots
+## Further modelled results and plots
 The simulations also write CSV data to `test/plots/`, and the plots are built from it. All values are modeled, not measured. Commands are in the section above.
 
-- Open the `.svg` files in a browser. Plots: `analog_voltage`, `analog_counts`, `analog_error` (TMP36, LM35, NTC), `supply_current`, `supply_power`, `dither_transfer`, `dither_error`, `dither_compare` (no dither vs dither on one graph: averaged error in LSB against input voltage), plus the transient, thermal and coupled plots listed in the command table (described under "Transient, thermal and coupled models"), and the timer and sampling plots (`timer_error`, `timer_reach`, `sampling_interval`, `sampling_drift`, `sampling_hist`, described under "Timer arithmetic and polling vs interrupt"), and the battery plots (`battery_life`, `battery_life_log`, described under "Battery life with sleep (estimate)").
+- Open the `.svg` files in a browser. Plots: `analog_voltage`, `analog_counts`, `analog_error` (TMP36, LM35, NTC), `supply_current`, `supply_power`, `dither_transfer`, `dither_error`, `dither_compare` (no dither vs dither on one graph: averaged error in LSB against input voltage), `dither_temperature_estimate`, `dither_temperature_estimate_hot`, `dither_temperature_resolution` (described under "Why dithering matters for a temperature reading"), plus the transient, thermal and coupled plots listed in the command table (described under "Transient, thermal and coupled models"), and the timer and sampling plots (`timer_error`, `timer_reach`, `sampling_interval`, `sampling_drift`, `sampling_hist`, described under "Timer arithmetic and polling vs interrupt"), and the battery plots (`battery_life`, `battery_life_log`, described under "Battery life with sleep (estimate)").
 - Dither sim: "IV characteristic" is read as the ADC input-voltage to output-code transfer characteristic. It compares (a) single sample, (b) 64-sample average without dither (identical staircase), (c) 64-sample average with triangular dither of +-1 LSB (seeded PRNG). Only the dither is modeled (the ADC is an ideal quantizer with no noise); real Uno ADC noise and a real dither source (e.g. a PWM pin with an RC filter) were not measured.
 - `test/plotting-tools/plots.gp` draws the same plots as PNG. It was written without gnuplot available, so it has not been run. The SVG files were checked to be well-formed XML.
 - The terminal tables are unchanged (analog table still uses 10 C steps).
@@ -824,6 +817,313 @@ Dither signal as simulated:
 - Assembly check: the dither was also written as an AVR assembly program (an LFSR driving the Timer0 PWM duty) and run on a simulated ATmega328P in simavr. Over the same 8 LSB sweep it gave 0.2886 LSB rms without dither and 0.0651 LSB rms (max 0.238) with it, against 0.0598 (max 0.206) for the C++ model above. Both dithered values are within random variation of the theoretical 0.0625. The dither it produces has 0.408 LSB rms and a triangular shape. One reading takes 6.75 ms of simulated time without dither and 7.27 ms with it. The analog dither path itself is still only modeled. See [test/assembly/README.md](test/assembly/README.md).
 - Modeled, not measured: the dither source and ADC are simulated. In hardware you could drive a PWM pin (or a noise source) through an RC low-pass filter and sum it into the sensor node through a resistor. A PWM-plus-RC source is not truly random and its amplitude would need to be set and checked on the bench.
 
+## Technical methodology and assumptions
+
+**Method.**
+1. Each formula is written once, in a header-only C++ model in `test/simulations/`, and unit tested against known values and independent calculations.
+2. Simulations use those models, write CSV files to `test/plots/`, and `test/plotting-tools/make_svg.py` turns the CSVs into SVG figures. Random numbers use fixed seeds, so every run gives identical files, and `make test-sims` checks that byte for byte.
+3. Assembly routines are written against the same models. A bit-exact C++ reference and a simavr harness check each one over its whole input range or a stated sweep. Each routine was also broken on purpose, by hand, to confirm that the harness detects the fault.
+4. Numbers quoted in this README come from those runs. The key dither numbers are recomputed by `test/unit/test_docs.py`.
+
+**Assumptions.** All are inputs to the models, not measurements:
+
+| Quantity | Assumed value | Where set |
+|---|---|---|
+| ADC reference | exactly 5.000 V (AVCC) | `analog::VREF` |
+| ADC behaviour | ideal: round to nearest, 1024 codes, no noise, offset, gain error or nonlinearity | `analog::adcCode` |
+| NTC thermistor | 10 kΩ at 25 °C, B = 3950 K, no tolerance, no self-heating (except in `sim_coupled`) | `analog_models.h` |
+| Divider resistor | 10 kΩ, exact | `analog::R_FIXED` |
+| Dither | TPDF, ±1 LSB peak, new independent value per conversion | `analog::Dither`, `adc_oversample.S` |
+| Dither amplitude in the Assembly harness | 128 `OCR0A` counts = 1 LSB at the ADC input | `test/assembly/adc_harness.cpp` |
+| Averaging | 64 conversions per reading | `sim_dither.cpp`, `sim_dither_temperature.cpp`, `adc_oversample.S` |
+| Clock | exactly 16 MHz | the harnesses and timer models |
+| Supply, thermal and battery values | as printed at the top of each simulation | `supply_model.h`, `models.h`, `sim_battery.cpp` |
+
+## Repository layout
+```
+src/                     Firmware: main.cpp (Arduino sketch) and temperature.h (hardware-independent logic)
+platformio.ini           PlatformIO build configuration for the Uno
+test/
+  simulations/           Host simulations (C++) and the shared model headers they use
+  plotting-tools/        Scripts that turn simulation CSVs into figures (make_svg.py, plots.gp)
+  assembly/              AVR assembly for the ATmega328P, run on simavr and checked against the C++ models
+  plots/                 CSV data written by the simulations and the figures built from it
+  unit/                  Unit tests (C++ and Python), including the documentation link check
+  mock/                  Arduino library stand-ins for host builds of the firmware
+Makefile                 make test, lint, format-check, setup, doctor, tables
+pyproject.toml, uv.lock  Python dev tools and their pinned versions
+.clang-format, .clang-tidy, .gitignore
+.github/workflows/       CI (ci.yml)
+.kiro/                   Kiro steering files, specs, hooks and hook scripts (see .kiro/README.md)
+LICENSE                  MIT licence
+```
+
+Each code folder has its own README: [test/simulations/README.md](test/simulations/README.md), [test/plotting-tools/README.md](test/plotting-tools/README.md) and [test/assembly/README.md](test/assembly/README.md). The Kiro artefacts are described in [.kiro/README.md](.kiro/README.md).
+
+## Getting Started
+
+### Supported environment
+- **Tested:** Ubuntu, locally on Ubuntu 26.04.1 LTS and in GitHub Actions on `ubuntu-latest` (`.github/workflows/ci.yml`).
+- **Not tested:** other Linux distributions, macOS and Windows. The install hints printed by `make doctor` use Ubuntu package names, and `make doctor` looks for the simavr headers in the standard Ubuntu location.
+- Python 3.10 or newer (`requires-python` in `pyproject.toml`). Network access is needed once, for `make setup`.
+
+### Quick start
+From an empty folder on Ubuntu:
+
+    git clone https://github.com/EMarc2023/dithered-iv-uno-sim.git
+    cd dithered-iv-uno-sim
+    sudo apt install g++ make python3 cppcheck gcc-avr binutils-avr avr-libc simavr libsimavr-dev
+    curl -LsSf https://astral.sh/uv/install.sh | sh      # only if uv is not installed yet
+    make setup
+    make doctor
+    make test
+
+"Prerequisites" says what each package is for and which are optional. "Installation and setup" explains each step and the output to expect. To run only part of the project, see "Running only part of the project".
+
+## Prerequisites
+Tested on Ubuntu (see "Supported environment"). Versions are those installed on the development machine on 2026-12-03, or pinned in `uv.lock`. `make doctor` checks every tool marked as required for the full gate (`make test lint format-check`).
+
+| Workflow | Package or tool | Version tested | Required for the full gate? | Install on Ubuntu |
+|---|---|---|---|---|
+| C++ tests and simulations | `g++` (C++17), `make` | g++ 15.2.0, make 4.4.1 | Yes | `sudo apt install g++ make` |
+| Python scripts and tests | `python3` (3.10 or newer) | 3.14.4 | Yes | `sudo apt install python3` |
+| AVR Assembly | `gcc-avr`, `binutils-avr`, `avr-libc` | avr-gcc 14.3.0 (package `gcc-avr` 1:14.2.0-2build1), avr-libc 2.2.1 | Yes | `sudo apt install gcc-avr binutils-avr avr-libc` |
+| AVR Assembly on the simulator | `simavr`, `libsimavr-dev` (headers and library for the harnesses) | 1.6+dfsg-3build2 | Yes | `sudo apt install simavr libsimavr-dev` |
+| Python tool environment | `uv` | 0.12.0 | Yes | `curl -LsSf https://astral.sh/uv/install.sh \| sh` (or `pipx install uv`) [14] |
+| Code quality: lint and format | `ruff`, `clang-format`, `clang-tidy` | 0.17.6, 23.1.5, 23.1.6 (pinned in `uv.lock`) | Yes | `make setup` installs them into `.venv` |
+| Code quality: C++ static analysis | `cppcheck` | 2.19.0 | Yes | `sudo apt install cppcheck` |
+| Firmware build and upload | PlatformIO (`pio`), which fetches the AVR toolchain and the three libraries in `platformio.ini` | not installed, not tested | No | See "Build and upload" |
+| Uploading Assembly to a real Uno | `avrdude` | not installed, not tested | No | `sudo apt install avrdude`. See "Programming it in assembly" |
+| PNG plots | `gnuplot` | not installed, `plots.gp` never run | No | `sudo apt install gnuplot` |
+
+No Python packages are needed at run time (`dependencies = []` in `pyproject.toml`), and the project code uses only the Python standard library. The firmware's Arduino libraries (OneWire, DallasTemperature, LiquidCrystal_I2C) are needed only for a PlatformIO build. The host tests use the mocks in `test/mock/` instead.
+
+To run only some of the checks with fewer tools, see "Running only part of the project".
+
+## Installation and setup
+
+1. **Clone the repository.**
+
+       git clone https://github.com/EMarc2023/dithered-iv-uno-sim.git
+       cd dithered-iv-uno-sim
+
+   Run every later command from this folder, the repository root, unless a section says otherwise.
+
+2. **Install the system packages** (see "Prerequisites" for what each is for):
+
+       sudo apt install g++ make python3 cppcheck gcc-avr binutils-avr avr-libc simavr libsimavr-dev
+
+3. **Install uv** if `uv --version` fails. The official installer is [14]:
+
+       curl -LsSf https://astral.sh/uv/install.sh | sh
+
+   `pipx install uv` also works. If `uv` is still not found, follow the PATH instructions the installer prints.
+
+4. **Create the Python tool environment.**
+
+       make setup
+
+   This runs `uv sync --locked`. It creates `.venv/` with the exact versions pinned in `uv.lock` (ruff 0.17.6, clang-format 23.1.5, clang-tidy 23.1.6). The `Makefile` puts `.venv/bin` first on `PATH`, so `make` targets always use these versions.
+
+5. **Check the tools.**
+
+       make doctor
+
+   On success every line starts with `ok` and the exit status is 0:
+
+       ok       g++
+       ok       python3
+       ok       make
+       ok       cppcheck
+       ok       avr-gcc
+       ok       simavr
+       ok       libsimavr-dev headers
+       ok       uv
+       ok       ruff
+       ok       clang-format
+       ok       clang-tidy
+
+   A missing tool is printed as `MISSING  <tool>  ->  <install command>`, and the exit status is 1.
+
+6. **Run the full gate.** This is what CI runs:
+
+       make test
+       make lint
+       make format-check
+
+### Expected output
+`make test` takes about 21 s on the development machine when `build/` already exists, and longer from a clean copy. Its output, shortened:
+
+    == test_adc_oversample_ref
+    [ ok ] lfsr_first_steps_match_the_published_sequence
+    ...
+    12 tests, 0 failed
+    ...                                  (one block per C++ test program, each ending "N tests, 0 failed")
+    == simulations: analog battery coupled dither dither_temperature sampling supply thermal timer transient_supply
+    all simulation CSVs match test/plots/
+    NTC table files are up to date
+    == assembly on simavr (ATmega328P): ntc_lookup
+      ...
+      mismatches vs reference : 0
+      ABI violations          : 0
+      ...
+    == assembly on simavr (ATmega328P): adc_oversample64
+      ...
+    all checks passed
+    ...                                  (the Timer1 tick and cycle-count harnesses also end "all checks passed")
+    == python
+    ...................................................................
+    ----------------------------------------------------------------------
+    Ran 70 tests in 0.705s
+
+    OK
+
+`make lint` prints the commands it runs and ends with ruff's `All checks passed!`. `make format-check` ends with ruff's `8 files already formatted`. Any other message is a failure.
+
+What the commands create: build output in `build/` (test binaries, ELF files, a scratch copy of the simulation outputs) and the tool environment in `.venv/`. Both are git-ignored. No tracked file changes, so `git status` should report a clean tree afterwards.
+
+### Running only part of the project
+Each `make` target needs only some of the tools:
+
+| Goal | Command | Needs |
+|---|---|---|
+| C++ unit tests, including the firmware against mocks | `make test-cpp` | `g++`, `make` |
+| Simulation regression check | `make test-sims` | `g++`, `make` |
+| NTC table check | `make test-tables` | `g++`, `make` |
+| Assembly on the simulated ATmega328P | `make test-asm` | `g++`, `make`, `gcc-avr`, `binutils-avr`, `avr-libc`, `simavr`, `libsimavr-dev` |
+| Python tests (plots, documentation, `.kiro` files) | `make test-py` | `python3`. The register-table and `blink.S` checks are skipped if `avr-gcc` is missing |
+| Lint | `make lint` | `make setup` (uv), `cppcheck` |
+| Format check | `make format-check` | `make setup` (uv) |
+| Regenerate plots | `python3 test/plotting-tools/make_svg.py` | `python3` |
+| Firmware build and upload | see "Build and upload" | PlatformIO. Not tested here |
+
+### Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| `make doctor` prints `MISSING` | Run the install command printed on the same line. |
+| `make setup` fails | uv is missing, or there is no network. `make setup` downloads the pinned tools once. |
+| `make test-asm` fails to compile a harness because the simavr header sim_avr.h is not found | Install `libsimavr-dev`. The `simavr` package alone has no headers. |
+| `make lint` or `make format-check` reports problems in files you did not change | A different clang-format or clang-tidy was used. Run the checks through `make`, which uses the versions in `.venv/`, and rerun `make setup` if `.venv/` is old. |
+| `STALE: test/plots/<name>.csv differs from the simulation output` | A model or simulation changed. Rerun the simulation from `test/simulations/`, then `make_svg.py`, and commit the new CSV and SVG files on purpose (see "Commands: what to run to generate or regenerate what"). |
+| A simulation run by hand cannot write its CSV | It was started from the wrong folder. Run `g++` and `./sim_*` from `test/simulations/`. |
+| `g++` warns `-Wformat-truncation` when building `sim.cpp` | Expected. The warning comes from `src/main.cpp`, and the build succeeds. |
+
+## Tests and lint
+Run from the repository root.
+
+| Command | What it does |
+|---|---|
+| `make doctor` | Checks that every required tool is installed. |
+| `make setup` | Runs `uv sync --locked`: creates `.venv` with the exact tool versions in `uv.lock`. Needs network access once. |
+| `make test` | Runs everything below. |
+| `make test-cpp` | Builds and runs every C++ unit test in `test/unit/` (firmware logic, firmware against mocks, and the shared simulation models). |
+| `make test-sims` | Reruns every `test/simulations/sim_*.cpp` simulation in a scratch folder and fails if any CSV it writes differs from the committed one in `test/plots/`. About 5 s. |
+| `make test-tables` | Fails if the generated NTC table files in `test/assembly/` differ from what the generator writes now. `make tables` regenerates them. |
+| `make test-asm` | Assembles the AVR routines in `test/assembly/` and runs them on a simulated ATmega328P (simavr): the NTC lookup for every ADC code, the 64-sample dithered ADC reading on a 401-point sweep, and the Timer1 tick against `millis()` polling (about 15 s), plus the clock cycles of each instruction and the `blink.S` example. The first two must match their C++ references exactly, and all three must agree with the results in this README. |
+| `make test-py` | Runs the Python tests: `test_make_svg.py` (plot generator and committed figures), `test_docs.py` (every link and file name in the Markdown files, the register tables against the avr-gcc header, the `blink.S` commands and the dither numbers in this README) and `test_kiro_artifacts.py` (structure of the `.kiro` steering files, specs, hooks and scripts). |
+| `make lint` | Runs clang-tidy and cppcheck on `src/`, `test/simulations/`, `test/assembly/` and `test/unit/`, and ruff on `test/`. |
+| `make format-check` | Fails if any C++ or Python file needs reformatting. `make format` fixes them. |
+
+To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv lock`, and commit `uv.lock`.
+
+- `src/temperature.h` holds the hardware-independent firmware logic (sensor error check, °C to °F, LCD line formatting). `src/main.cpp` calls it. The firmware tests run `main.cpp` unmodified against the mocks in `test/mock/`, with a fake clock.
+- The formulas the simulations share live in headers in `test/simulations/`, so each is defined once and unit tested:
+
+| Header | Contents | Used by |
+|---|---|---|
+| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled` |
+| `supply_model.h` | Assumed board currents, source and pull-up values, total rail current | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply` |
+| `models.h` | Series RLC supply rail and thermal RC chain (RK4) | `sim_transient_supply`, `sim_thermal`, `sim_coupled` |
+| `timer_model.h` | AVR timer compare-value search | `sim_timer` |
+| `battery_model.h` | Duty-cycle average current and battery life | `sim_battery` |
+| `sampling_model.h` | Polling vs Timer1-flag sampling on a fake clock | `sim_sampling` |
+
+- `test/assembly/` holds AVR assembly programs that run on simavr and are checked against the C++ models: an integer NTC lookup (exact match with its C++ reference for all 1024 ADC codes, within 0.07 °C of the floating point model between -10 and 50 °C), a 64-sample ADC reading with LFSR dither, and a Timer1 1 Hz tick compared with `millis()` polling. See [test/assembly/README.md](test/assembly/README.md).
+- The Python tests also check that every SVG regenerates identically from the committed CSVs and that every image linked in this README exists.
+- Changing a model or an assumption changes the simulation output, and `make test-sims` then fails until the CSVs in `test/plots/` are regenerated and committed on purpose (see the commands below, then `make_svg.py`).
+- The `main()` of each `sim_*.cpp` (printing and CSV writing) is checked by the CSV comparison only, not by unit tests.
+- GitHub Actions (`.github/workflows/ci.yml`) runs `make test`, `make lint` and `make format-check` on every push to `main` and on pull requests.
+
+## Commands: what to run to generate or regenerate what
+The code is split into two folders, and `test/plots/` holds the data and figures that connect them:
+
+| Folder | Role | Run commands from |
+|---|---|---|
+| `test/simulations/` | Simulation programs (C++). Write CSV data to `test/plots/`. See `test/simulations/README.md`. | `test/simulations/` |
+| `test/plotting-tools/` | Plot generators. Read the CSVs and write SVG (or PNG) figures to `test/plots/`. See `test/plotting-tools/README.md`. | `test/plotting-tools/` for `plots.gp`; `make_svg.py` works from any folder |
+
+Run every `g++` and `./sim_*` command from `test/simulations/`, not the project root. The simulations write to `test/plots/` and include `src/main.cpp` through relative paths, so running them from another folder fails.
+
+    cd test/simulations   # from the repository root
+
+Simulations (run in `test/simulations/`):
+
+| Command | Generates | Notes |
+|---|---|---|
+| `g++ -std=c++17 -Wall -I../mock -o sim sim.cpp && ./sim` | Table printed in the terminal (runs `src/main.cpp` against the mocks in `test/mock/`) | No files written. `-I../mock` is required. It may print a `-Wformat-truncation` warning from `src/main.cpp`; the build still succeeds. |
+| `g++ -std=c++17 -Wall -o sim_analog sim_analog.cpp && ./sim_analog` | `test/plots/analog.csv` (0.5 C steps) | Also prints the terminal table (10 C steps). |
+| `g++ -std=c++17 -Wall -o sim_supply sim_supply.cpp && ./sim_supply` | `test/plots/supply.csv` | |
+| `g++ -std=c++17 -Wall -o sim_dither sim_dither.cpp && ./sim_dither` | `test/plots/dither.csv` | ADC transfer with and without dither. |
+| `g++ -std=c++17 -Wall -o sim_dither_temperature sim_dither_temperature.cpp && ./sim_dither_temperature` | `test/plots/dither_temperature.csv`, `dither_temperature_hot.csv`, `dither_temperature_range.csv` | NTC temperature estimate with and without dither, in °C. |
+| `g++ -std=c++17 -Wall -o sim_transient_supply sim_transient_supply.cpp && ./sim_transient_supply` | `test/plots/inrush.csv`, `test/plots/loadstep.csv`, `test/plots/loadstep_summary.csv` | Power-up ringing and load step vs capacitor. Needs the shared headers in this folder. |
+| `g++ -std=c++17 -Wall -o sim_thermal sim_thermal.cpp && ./sim_thermal` | `test/plots/thermal.csv` | Bare TO-92 vs probe, step and self-heating. Needs the shared headers in this folder. |
+| `g++ -O2 -std=c++17 -Wall -o sim_coupled sim_coupled.cpp && ./sim_coupled` | `test/plots/coupled.csv` | Rail droop + self-heating + ADC. About 4 s with `-O2` (much slower without). Needs the shared headers in this folder. |
+| `g++ -std=c++17 -Wall -o sim_timer sim_timer.cpp && ./sim_timer` | `test/plots/timer.csv`, `test/plots/timer_sweep.csv` | Timer1/Timer2 compare-value arithmetic. Pure arithmetic, no `main.cpp`, no mocks. |
+| `g++ -std=c++17 -Wall -o sim_sampling sim_sampling.cpp && ./sim_sampling` | `test/plots/sampling.csv`, `test/plots/sampling_hist.csv` | Polling vs Timer1-flag sampling with a fake clock and seeded loop() pass times. No `main.cpp`, no mocks. |
+| `g++ -std=c++17 -Wall -o sim_battery sim_battery.cpp && ./sim_battery` | `test/plots/battery.csv` | Duty-cycle battery life estimate (assumed currents, 2000 mAh). Pure arithmetic, no `main.cpp`, no mocks. |
+
+Plotting (run in `test/plotting-tools/`):
+
+| Command | Generates | Notes |
+|---|---|---|
+| `python3 make_svg.py` | `test/plots/analog_voltage.svg`, `analog_counts.svg`, `analog_error.svg`, `ntc_current.svg`, `ntc_calibration.svg`, `supply_current.svg`, `supply_power.svg`, `dither_transfer.svg`, `dither_error.svg`, `dither_compare.svg`, `dither_temperature_estimate.svg`, `dither_temperature_estimate_hot.svg`, `dither_temperature_resolution.svg`, `inrush_voltage.svg`, `inrush_current.svg`, `loadstep_dip.svg`, `loadstep_peak.svg`, `loadstep_settle.svg`, `thermal_step.svg`, `thermal_lag.svg`, `thermal_selfheat.svg`, `coupled_rail.svg`, `coupled_tmp36_stack.svg`, `coupled_total.svg`, `timer_error.svg`, `timer_reach.svg`, `sampling_interval.svg`, `sampling_drift.svg`, `sampling_hist.svg`, `battery_life.svg`, `battery_life_log.svg` | Standard library only. Only reads the CSVs, so the CSVs must already exist. |
+| `gnuplot plots.gp` | PNG versions of the analog and supply plots in `test/plots/` | Optional. Needs gnuplot (`sudo apt install gnuplot`). Not run yet. Covers only the analog and supply plots, not the dither, transient, thermal, coupled, timer, sampling or battery plots. |
+
+Firmware (run from the project root):
+
+| Command | Does | Notes |
+|---|---|---|
+| `pio run -t upload`, `pio device monitor` | Firmware upload and serial monitor | Run from the project root. See "Build and upload". |
+
+Regenerate everything (SVGs):
+
+    cd test/simulations
+    g++ -std=c++17 -Wall -o sim_analog sim_analog.cpp && ./sim_analog
+    g++ -std=c++17 -Wall -o sim_supply sim_supply.cpp && ./sim_supply
+    g++ -std=c++17 -Wall -o sim_dither sim_dither.cpp && ./sim_dither
+    g++ -std=c++17 -Wall -o sim_dither_temperature sim_dither_temperature.cpp && ./sim_dither_temperature
+    g++ -std=c++17 -Wall -o sim_transient_supply sim_transient_supply.cpp && ./sim_transient_supply
+    g++ -std=c++17 -Wall -o sim_thermal sim_thermal.cpp && ./sim_thermal
+    g++ -O2 -std=c++17 -Wall -o sim_coupled sim_coupled.cpp && ./sim_coupled
+    g++ -std=c++17 -Wall -o sim_timer sim_timer.cpp && ./sim_timer
+    g++ -std=c++17 -Wall -o sim_sampling sim_sampling.cpp && ./sim_sampling
+    g++ -std=c++17 -Wall -o sim_battery sim_battery.cpp && ./sim_battery
+    cd ../plotting-tools
+    python3 make_svg.py
+
+What to rerun after a change:
+
+| You changed | Rerun |
+|---|---|
+| `sim_analog.cpp` | `sim_analog`, then `make_svg.py` |
+| `sim_supply.cpp` | `sim_supply`, then `make_svg.py` |
+| `sim_dither.cpp` | `sim_dither`, then `make_svg.py` |
+| `sim_dither_temperature.cpp` | `sim_dither_temperature`, then `make_svg.py` |
+| `sim_transient_supply.cpp` | `sim_transient_supply`, then `make_svg.py` |
+| `sim_thermal.cpp` | `sim_thermal`, then `make_svg.py` |
+| `sim_coupled.cpp` | `sim_coupled`, then `make_svg.py` |
+| `sim_timer.cpp` | `sim_timer`, then `make_svg.py` |
+| `sim_sampling.cpp` | `sim_sampling`, then `make_svg.py` |
+| `sim_battery.cpp` | `sim_battery`, then `make_svg.py` |
+| `models.h` (shared RLC and thermal models, package values) | all three of `sim_transient_supply`, `sim_thermal`, `sim_coupled`, then `make_svg.py` |
+| `analog_models.h` | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled`, then `make_svg.py` |
+| `supply_model.h` | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply`, then `make_svg.py` |
+| `timer_model.h`, `battery_model.h` or `sampling_model.h` | `sim_timer`, `sim_battery` or `sim_sampling` respectively, then `make_svg.py` |
+| `make_svg.py` (plot styling, titles, colors) | `make_svg.py` only |
+| `plots.gp` | `gnuplot plots.gp` only |
+| `src/main.cpp` or `test/mock/*` | `sim` (the three plot sims do not use `main.cpp`, so the CSVs and SVGs stay the same) |
+
 ## Build and upload
 
 These commands apply to the DS18B20 firmware only (`src/main.cpp` and `src/temperature.h`). The NTC, dither and assembly work in this repository is not part of that firmware and is not uploaded.
@@ -832,7 +1132,7 @@ These commands apply to the DS18B20 firmware only (`src/main.cpp` and `src/tempe
     pio run -t upload       # compile, then write the program to the board over USB
     pio device monitor      # open a serial terminal to the board
 
-`pio` is the command-line tool of [PlatformIO](https://platformio.org/), an embedded build system. It reads `platformio.ini`, which selects the Arduino Uno board and the Arduino framework and lists the three libraries the firmware needs (OneWire, DallasTemperature, LiquidCrystal_I2C). PlatformIO downloads the matching compiler, board support and libraries, so no separate toolchain setup is needed.
+`pio` is the command-line tool of [PlatformIO](https://platformio.org/), an embedded build system. It reads `platformio.ini`, which selects the Arduino Uno board and the Arduino framework and lists the three libraries the firmware needs (OneWire, DallasTemperature, LiquidCrystal_I2C). PlatformIO downloads the matching compiler, board support and libraries, so no separate toolchain setup is needed. The commands are documented in [15] and [16].
 
 | Command | What it does | Why you run it |
 |---|---|---|
@@ -842,10 +1142,85 @@ These commands apply to the DS18B20 firmware only (`src/main.cpp` and `src/tempe
 
 **Status: not run.** None of these three commands has been run for this project. This work simulates the devices instead of connecting real ones: the firmware is compiled with `g++` against mock Arduino libraries and tested on the host, and the thermistor, ADC and AVR assembly work runs in models and on the `simavr` simulator. PlatformIO is not installed in the development environment and no board has been connected. The host tests show that the firmware logic behaves as intended. They do not show that the PlatformIO build succeeds or that the program runs on a real Uno. A first hardware test should start with `pio run`, then upload, then check the monitor and the LCD against a reference thermometer.
 
-## Notes
-- If the LCD is blank, adjust the contrast trimmer on the backpack, or change `LCD_ADDRESS` to `0x3F` in `src/main.cpp`.
-- "Sensor error" means the DS18B20 is disconnected or the pull-up is missing.
-- The DS18B20 is accurate to ±0.5 °C. Keep it away from the Uno's regulator, which warms the air around it.
+## Limitations and outstanding validation
+
+**Physical hardware.**
+- The firmware has not been built with PlatformIO, uploaded, or run on a board. No reading from a real DS18B20 has been taken. The ±0.5 °C accuracy quoted is the datasheet value [5].
+- The NTC circuit, the dither network and the analogue front end have not been built. No thermistor has been calibrated against a reference thermometer.
+
+**Models.**
+- The ADC model is ideal. A real ATmega328P ADC has offset, gain error, nonlinearity and noise [9]. Its noise may already act as some dither, so a real undithered reading may look better than modelled, and the dithered result may differ.
+- Dither improves resolution, not accuracy. A 1 % error in the thermistor's 25 °C resistance shifts the estimate by about 0.2 °C near 25 °C, more than the quantisation error there.
+- The supply, thermal and battery figures rest on assumed currents, resistances and heat capacities.
+- The clock is taken as exactly 16 MHz. The Uno's ceramic resonator has a tolerance of ±0.5 % [7], [10].
+
+**Timer resources.**
+- The Arduino core configures Timer0 with prescaler 64 and uses its overflow interrupt for `millis()` and `delay()` [17]. The firmware relies on that.
+- `adc_oversample.S` drives the dither from Timer0's PWM output OC0A (D6) and sets the Timer0 prescaler to 1, giving a 62.5 kHz PWM. That is correct for the standalone simulator program, which has no Arduino core, but it would break `millis()` and `delay()` inside the Arduino firmware.
+- Moving the dither into the firmware therefore needs a design choice that has not been made. One option is to keep the core's Timer0 setting and write only `OCR0A` (a 976.6 Hz PWM, 16 MHz / 64 / 256, which needs a slower RC filter). Another is to use the free Timer2 (OC2A on D11 or OC2B on D3).
+- Timer1 is free in this build and is used by the simulated 1 s tick (`timer_tick.S`). A firmware with both the Timer1 tick and a Timer2 dither would leave Timer0 to the core.
+
+**Integration.**
+- The two Assembly routines are verified separately and are not chained. `adc_oversample.S` returns the 64-sample sum, and `ntc_lookup.S` takes a whole code. So a dithered reading is not yet converted to °C on the chip (task 14 in `.kiro/specs/analog-sensing/tasks.md`).
+- None of the Assembly routines is linked into the firmware. The Timer1 tick and sleep exist only in simulator programs.
+
+**Tooling.**
+- Tested on Ubuntu only.
+- The `.kiro` hooks have not been observed firing in a live Kiro session.
+- `test/unit/test_kiro_artifacts.py` checks the structure of the six retrospective specs in detail. The free-form `.kiro/specs/project-documentation/` spec is checked only for its three files and for not being labelled retrospective.
+
+## Future work and outlook
+
+In rough order of value, from the open tasks in `.kiro/specs/`:
+
+1. **Run the real build.** Install PlatformIO, run `pio run`, upload, and compare the LCD and serial readings with a reference thermometer.
+2. **Chain the Assembly routines.** Convert the 64-sample dithered sum to °C on the chip by interpolating the NTC table with the 6 fractional bits, with a bit-exact C++ reference and a simavr harness.
+3. **Build and measure the analogue path.** Wire an NTC divider on A0, build a dither network on a timer that does not conflict with `millis()`, set its amplitude on the bench, and measure the error with and without dither.
+4. **Characterise the real ADC.** Measure the code transitions, noise and offset of the Uno's converter and compare them with the ideal model.
+5. **Calibrate a thermistor.** Write a fitting tool for R25 and B, or Steinhart–Hart coefficients [13], and apply it to measured points.
+6. **Low power.** Add the Timer1 tick and sleep to the firmware, then measure the current against `sim_battery`.
+
+## Summary
+
+Dithered IV pairs a host-tested DS18B20 thermometer firmware for the Arduino Uno with a modelled study of why the Uno's own 10-bit ADC limits an analogue temperature reading. The models show that one ADC step is 0.09 °C near room temperature and more than 0.5 °C at 100 °C. Triangular dither of ±1 LSB with 64-sample averaging cuts the RMS quantisation error four to five times across -10 to 120 °C. The same dithered reading, written in AVR Assembly, behaves as the C++ model predicts on a simulated ATmega328P. Every number is reproducible and checked by `make test`. The work that remains is physical: building the board, the analogue front end and the dither source, and measuring them.
+
+## References
+
+IEEE style, numbered in order of first citation. URLs were checked on 2026-12-03.
+
+[1] buserror, "simavr," GitHub repository. Accessed: Dec. 3, 2026. [Online]. Available: https://github.com/buserror/simavr
+
+[2] B. Widrow and I. Kollár, *Quantization Noise: Roundoff Error in Digital Computation, Signal Processing, Control, and Communications*. Cambridge, U.K.: Cambridge Univ. Press, 2008, doi: 10.1017/CBO9780511754661.
+
+[3] Atmel Corporation, "AVR121: Enhancing ADC resolution by oversampling," Application note 8003A-AVR-09/05, Sep. 2005. Accessed: Dec. 3, 2026. [Online]. Available: https://ww1.microchip.com/downloads/en/AppNotes/doc8003.pdf
+
+[4] R. A. Wannamaker, S. P. Lipshitz, J. Vanderkooy, and J. N. Wright, "A theory of nonsubtractive dither," *IEEE Trans. Signal Process.*, vol. 48, no. 2, pp. 499–516, 2000, doi: 10.1109/78.823976.
+
+[5] Maxim Integrated (Analog Devices), "DS18B20 programmable resolution 1-Wire digital thermometer," data sheet. Accessed: Dec. 3, 2026. [Online]. Available: https://www.analog.com/media/en/technical-documentation/data-sheets/ds18b20.pdf
+
+[6] Arduino, "UNO R3," Arduino Documentation. Accessed: Dec. 3, 2026. [Online]. Available: https://docs.arduino.cc/hardware/uno-rev3/
+
+[7] Arduino, "Arduino UNO Rev3 schematic," A000066. Accessed: Dec. 3, 2026. [Online]. Available: https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf
+
+[8] Texas Instruments, "PCF8574 remote 8-bit I/O expander for I2C bus," SCPS068K, Jul. 2001, rev. Sep. 2024. Accessed: Dec. 3, 2026. [Online]. Available: https://www.ti.com/lit/ds/symlink/pcf8574.pdf
+
+[9] Microchip Technology Inc., "ATmega48A/PA/88A/PA/168A/PA/328/P megaAVR® data sheet," DS40002061B, 2020. Accessed: Dec. 3, 2026. [Online]. Available: https://ww1.microchip.com/downloads/en/DeviceDoc/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf
+
+[10] Murata Manufacturing Co., Ltd., "CSTCE16M0V53-R0 ceramic resonator," product page. Accessed: Dec. 3, 2026. [Online]. Available: https://www.murata.com/en-us/products/productdetail?partno=CSTCE16M0V53-R0
+
+[11] Microchip Technology Inc., "AVR® instruction set manual," DS40002198C, Nov. 2024. Accessed: Dec. 3, 2026. [Online]. Available: https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/ReferenceManuals/AVR-InstructionSet-Manual-DS40002198.pdf
+
+[12] GCC Wiki, "avr-gcc: ABI." Accessed: Dec. 3, 2026. [Online]. Available: https://gcc.gnu.org/wiki/avr-gcc
+
+[13] J. S. Steinhart and S. R. Hart, "Calibration curves for thermistors," *Deep Sea Res. Oceanogr. Abstr.*, vol. 15, no. 4, pp. 497–503, Aug. 1968, doi: 10.1016/0011-7471(68)90057-0.
+
+[14] Astral, "Installing uv," uv documentation. Accessed: Dec. 3, 2026. [Online]. Available: https://docs.astral.sh/uv/getting-started/installation/
+
+[15] PlatformIO, "pio run," PlatformIO documentation. Accessed: Dec. 3, 2026. [Online]. Available: https://docs.platformio.org/en/latest/core/userguide/cmd_run.html
+
+[16] PlatformIO, "pio device monitor," PlatformIO documentation. Accessed: Dec. 3, 2026. [Online]. Available: https://docs.platformio.org/en/latest/core/userguide/device/cmd_monitor.html
+
+[17] Arduino, "ArduinoCore-avr: cores/arduino/wiring.c," GitHub repository. Accessed: Dec. 3, 2026. [Online]. Available: https://github.com/arduino/ArduinoCore-avr/blob/master/cores/arduino/wiring.c
 
 ## License
 MIT. See `LICENSE`.

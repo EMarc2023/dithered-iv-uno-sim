@@ -3,7 +3,7 @@
 Project context, specs and automations for Kiro (CLI 3.8.1), prepared for the Kiroween 2026 hackathon.
 
 ## Provenance: read this first
-**These files are retrospective.** They were written on 2026-12-03, after the project was built, by reading the repository. The project itself was developed step by step in conversation with Kiro, not through Kiro's spec-driven workflow. The specs did not drive the code. Their checkboxes record what the repository already contains, with evidence, and what is still open. Nothing here describes functionality that does not exist: unbuilt features are marked **Planned**.
+**These files are retrospective, except the documentation spec and standards described below.** They were written on 2026-12-03, after the project was built, by reading the repository. The project itself was developed step by step in conversation with Kiro, not through Kiro's spec-driven workflow. The specs did not drive the code. Their checkboxes record what the repository already contains, with evidence, and what is still open. Nothing here describes functionality that does not exist: unbuilt features are marked **Planned**.
 
 Status words used everywhere: **Implemented**, **Partially implemented**, **Planned**.
 
@@ -19,6 +19,7 @@ Status words used everywhere: **Implemented**, **Partially implemented**, **Plan
     build-and-test.md                always   commands, timings, what "done" means, testing expectations
     hardware-constraints.md          fileMatch (src/**, test/assembly/**, platformio.ini)  Uno and ATmega328P limits
     architecture-decisions.md        auto     13 decisions with reasons and evidence
+    documentation-standards.md       always   rules for README.md and all other documentation (audience, accuracy, IEEE references)
   specs/                             requirements.md, design.md, tasks.md for each area
     project-overview/                cross-cutting requirements, architecture, milestones, status board
     temperature-measurement/         the DS18B20 firmware
@@ -26,6 +27,7 @@ Status words used everywhere: **Implemented**, **Partially implemented**, **Plan
     sampling-and-timing/             polling versus Timer1 tick, sleep and battery estimate
     avr-assembly-environment/        assembly programs, simavr harnesses, clock cycles
     verification-and-tooling/        make targets, tests, lint, CI, documentation checks, hooks
+    project-documentation/           requirements, design and tasks for the documentation (see below)
   hooks/                             Kiro hooks (JSON, format v1)
   scripts/                           the commands the hooks run
 ```
@@ -35,8 +37,13 @@ Workspace steering files are Markdown with YAML front matter. The documented inc
 
 Verified live: shortly after `product.md`, `tech.md`, `structure.md`, `conventions.md` and `build-and-test.md` were created, the running CLI session began applying them as workspace rules. `hardware-constraints.md` (fileMatch) and `architecture-decisions.md` (auto) load only when their condition is met, and that was not observed.
 
+## The documentation spec and standards (not retrospective)
+`specs/project-documentation/` and `steering/documentation-standards.md` were written by the project author on 2026-12-03 as instructions for the documentation work (commit `c3cca7a`). The standards file was first placed in the spec folder. It was then moved to `steering/`, and front matter (`inclusion: always`) and a top-level heading were added so that Kiro loads it and the steering checks accept it. Unlike the other specs, these files were written before the work they describe, and Kiro followed them to restructure `README.md`. They use a free-form format (`REQ-01` to `REQ-12`, phased task lists) instead of the EARS criteria, status tags and numbered tasks of the other specs.
+
+`test/unit/test_kiro_artifacts.py` lists this spec separately, in `AUTHORED_SPECS`. It checks that the spec has its three files and does not call itself retrospective. The EARS, status-tag, task-numbering and status-board checks apply only to the six retrospective specs.
+
 ## Specs
-Each folder in `specs/` has `requirements.md`, `design.md` and `tasks.md`, as the Kiro documentation describes.
+The six retrospective spec folders follow one format. Each folder in `specs/` has `requirements.md`, `design.md` and `tasks.md`, as the Kiro documentation describes.
 - **Requirements** are user stories with numbered acceptance criteria in the documented EARS form, `WHEN <condition> THE SYSTEM SHALL <behavior>`. Each criterion also carries one status tag and its evidence (a file, a test name, or a command).
 - **Design** has the architecture, components and interfaces, data flow, error handling, testing strategy and limitations.
 - **Tasks** uses `- [x]` for work that exists and `- [ ]` for work that is open, with `_Requirements: 1.1, 2.3_` references back to the criteria. The Kiro CLI documentation does not describe the exact checkbox and reference syntax, so this follows the common Kiro spec convention and was not confirmed against the documentation. No `.config.kiro` file was created, because the documentation does not describe one.

@@ -46,6 +46,10 @@ SPECS = [
     "avr-assembly-environment",
     "verification-and-tooling",
 ]
+# Specs written by the author before the work they describe, in a free-form format (REQ-01 ..., phased task lists).
+# They must have the three files, but the retrospective-format checks below (EARS criteria, status tags, numbered
+# tasks, status board) apply only to SPECS. See .kiro/README.md ("The documentation spec and standards").
+AUTHORED_SPECS = ["project-documentation"]
 
 
 def read(path):
@@ -174,10 +178,16 @@ def parse_tasks(path):
 class TestSpecs(unittest.TestCase):
     def test_every_spec_has_the_three_files(self):
         present = sorted(p.name for p in (KIRO / "specs").iterdir() if p.is_dir())
-        self.assertEqual(present, sorted(SPECS))
-        for spec in SPECS:
+        self.assertEqual(present, sorted(SPECS + AUTHORED_SPECS))
+        for spec in SPECS + AUTHORED_SPECS:
             for name in ("requirements.md", "design.md", "tasks.md"):
                 self.assertTrue((KIRO / "specs" / spec / name).is_file(), f"{spec}/{name}")
+
+    def test_authored_specs_do_not_claim_to_be_retrospective(self):
+        # The retrospective label would be false for a spec written before its work.
+        for spec in AUTHORED_SPECS:
+            for name in ("requirements.md", "design.md", "tasks.md"):
+                self.assertNotIn("Retrospective document", read(KIRO / "specs" / spec / name), f"{spec}/{name}")
 
     def test_every_spec_file_says_it_is_retrospective(self):
         for spec in SPECS:

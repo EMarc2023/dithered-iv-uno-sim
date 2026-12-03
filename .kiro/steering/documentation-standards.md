@@ -1,4 +1,8 @@
-Documentation Standards — Dithered IV
+---
+inclusion: always
+---
+
+# Documentation Standards — Dithered IV
 
 1. Purpose
 
@@ -8,11 +12,11 @@ Documentation must be technically accurate, accessible, reproducible, evidence-b
 
 2. Audience
 
-For the main `readme.md`, the overview, objective, and success criteria should be for a general audience, namely:
+For the main `README.md`, the overview, objective, and success criteria should be for a general audience, namely:
 
 - General technical readers without specialist backgrounds in physics, electrical engineering or computer engineering.
 
-However, for the remainder of the main `readme.md` and the all other documentation parts, especially the folder specific ones, the documentation must be precise and cater for the following technical audience, namely:
+However, for the remainder of the main `README.md` and the all other documentation parts, especially the folder specific ones, the documentation must be precise and cater for the following technical audience, namely:
 
 - Engineers and technically experienced readers who require implementation details, verification evidence and reproducibility.
 
