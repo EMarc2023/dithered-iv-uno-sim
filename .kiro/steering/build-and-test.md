@@ -40,7 +40,7 @@ make format-check
 CI (`.github/workflows/ci.yml`) runs the same three after `make setup` and `make doctor`. To rehearse CI, copy the tracked and new files to a scratch folder and run the sequence there (`make setup && make doctor && make test && make lint && make format-check`).
 
 ## Testing expectations
-1. **New firmware behavior** needs a test in `test/unit/test_firmware.cpp` (end to end against the mocks and a fake clock) or `test_temperature.cpp` (pure logic). Include the boundary and the failure case, not only the normal case.
+1. **New firmware behaviour** needs a test in `test/unit/test_firmware.cpp` (end to end against the mocks and a fake clock) or `test_temperature.cpp` (pure logic). Include the boundary and the failure case, not only the normal case.
 2. **New shared model or formula** needs unit tests that pin known values, check monotonicity and range limits, and compare with an independent calculation.
 3. **New simulation** is covered by the CSV comparison. Commit its CSV and figures.
 4. **New assembly routine** needs: a C++ reference that is bit-exact, a harness that runs it on simavr for the whole input space or a stated sweep, a check of the calling convention (preserved registers, `r1 == 0`), and the cycle count. Then break the routine on purpose in several ways and confirm the harness reports each break (done by hand so far; see the open task in `.kiro/specs/verification-and-tooling/tasks.md`).

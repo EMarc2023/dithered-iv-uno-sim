@@ -1,4 +1,4 @@
-// Modeled comparison: millis() polling vs a Timer1 CTC tick (flag set in an ISR), fake clock.
+// Modelled comparison: millis() polling vs a Timer1 CTC tick (flag set in an ISR), fake clock.
 // MODEL, not a measurement. The firmware (src/main.cpp) is not changed and no AVR code runs here.
 // The loop() pass time is an ASSUMPTION (see PASS_MIN_MS / PASS_MAX_MS), not a measured value.
 // Build: g++ -std=c++17 -Wall -o sim_sampling sim_sampling.cpp && ./sim_sampling

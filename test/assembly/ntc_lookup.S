@@ -13,7 +13,7 @@
 ;
 ;   node  = code >> 4, frac = code & 15
 ;   delta = table[node + 1] - table[node]                 (>= 0: the NTC table rises with the code, the
-;                                                           generator rejects anything else, so unsigned math is exact)
+;                                                           generator rejects anything else, so unsigned maths is exact)
 ;   T     = table[node] + ((delta * frac + 8) >> 4)       (rounds half up)
 
         .section .text

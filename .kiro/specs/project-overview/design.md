@@ -39,7 +39,7 @@ The two halves share only the tests and the documentation. The firmware does not
 ## The models of the environment (requirement 4)
 These are not covered by another spec, so they are summarised here. All parameters are assumptions.
 
-| Model | Method | Key numbers (modeled) |
+| Model | Method | Key numbers (modelled) |
 |---|---|---|
 | Static rail (`sim_supply`) | 5 V behind about 1 Ω; board 45 mA, LCD logic 1.5 mA, backlight 20 mA, DS18B20 1 mA converting, 4.7 kΩ pull-up | 46.50 mA and 4.9535 V idle; 66.50 mA and 4.9335 V with the backlight |
 | Transient (`sim_transient_supply`) | series R, L = 10 µH, C with ESR, RK4 at 20 ns | ring period 73 µs, overshoot 15.5 % (5.78 V peak) at 10 µF; analytic and simulated values agree |
@@ -47,7 +47,7 @@ These are not covered by another spec, so they are summarised here. All paramete
 | Coupled (`sim_coupled`) | rail droop feeds the ADC reference; thermal chain per sensor; 64-sample dithered ADC | with the backlight on, a TMP36 reads about +1.0 °C high from reference droop, an NTC divider shows none |
 
 ## Quality attributes
-- **Honesty:** every result is labeled modeled or simulated; unrun commands are labeled (`.kiro/steering/product.md`).
+- **Honesty:** every result is labelled modelled or simulated; unrun commands are labelled (`.kiro/steering/product.md`).
 - **Reproducibility:** fixed seeds, committed baselines, pinned tools, a clean-copy rehearsal of CI before each push.
 - **Maintainability:** one definition per formula, tests next to every header, documentation checked by tests.
 - **Portability:** Ubuntu only.

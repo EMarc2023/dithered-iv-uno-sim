@@ -52,7 +52,7 @@ Use this preferred section sequence:
 
 - References.
 
-- License.
+- Licence.
 
 Include graphical plots when logically appropriate.
 

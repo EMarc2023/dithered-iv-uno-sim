@@ -20,7 +20,7 @@ The temperature is read once per second. This spec covers how that second is kep
 #### Acceptance Criteria
 1.1 THE SYSTEM SHALL start a read cycle whenever `millis() - lastRead` reaches 1000 ms, and set `lastRead` to `millis()` at that time. **[Implemented]** Evidence: `src/main.cpp`, tests `loop_reads_exactly_at_interval`, `loop_reads_once_per_interval`.
 
-1.2 THE SYSTEM SHALL accept that polling makes each interval 1000 ms plus the wait for the next pass, so the second drifts late. **[Implemented]** (accepted behavior, quantified in requirement 3) Evidence: `test/simulations/sim_sampling.cpp`.
+1.2 THE SYSTEM SHALL accept that polling makes each interval 1000 ms plus the wait for the next pass, so the second drifts late. **[Implemented]** (accepted behaviour, quantified in requirement 3) Evidence: `test/simulations/sim_sampling.cpp`.
 
 ### Requirement 2: Timer compare arithmetic
 **User Story:** As a learner, I want to know which prescaler and compare value give a target period, so that I can configure a hardware timer correctly.
@@ -34,13 +34,13 @@ The temperature is read once per second. This spec covers how that second is kep
 
 2.4 THE SYSTEM SHALL leave Timer0 out of the search, because the Arduino core uses it for `millis()` and `delay()`. **[Implemented]** Evidence: `test/simulations/sim_timer.cpp` (header comment), `README.md`.
 
-### Requirement 3: Polling versus interrupt, modeled
+### Requirement 3: Polling versus interrupt, modelled
 **User Story:** As a learner, I want to see how much a polled second drifts compared with an interrupt-driven second, so that I can decide whether the change is worth making.
 
 #### Acceptance Criteria
 3.1 THE SYSTEM SHALL simulate 1000 readings per method with a fake clock and a random pass time uniform from 0.5 to 10 ms (an assumption), fixed seed 12345. **[Implemented]** Evidence: `test/simulations/sampling_model.h`, `test/simulations/sim_sampling.cpp`, tests `passes_are_reproducible_for_a_seed`, `different_seed_gives_different_samples`.
 
-3.2 THE SYSTEM SHALL show that polling falls behind steadily (modeled: mean interval 1002.984 ms, 2981.3 ms of drift after 999 intervals) and that the interrupt method does not accumulate drift (mean 999.998 ms, drift -2.0 ms, bounded by one pass). **[Implemented]** Evidence: `test/plots/sampling.csv`, `README.md` ("Polling vs interrupt"), tests `polling_drifts_late_by_more_than_the_interrupt_method`, `interrupt_reading_k_follows_its_tick_by_less_than_one_pass`.
+3.2 THE SYSTEM SHALL show that polling falls behind steadily (modelled: mean interval 1002.984 ms, 2981.3 ms of drift after 999 intervals) and that the interrupt method does not accumulate drift (mean 999.998 ms, drift -2.0 ms, bounded by one pass). **[Implemented]** Evidence: `test/plots/sampling.csv`, `README.md` ("Polling vs interrupt"), tests `polling_drifts_late_by_more_than_the_interrupt_method`, `interrupt_reading_k_follows_its_tick_by_less_than_one_pass`.
 
 3.3 THE SYSTEM SHALL explain the expected polling excess as E[d^2] / (2 E[d]) minus 0.5 ms and check the simulated mean against it. **[Implemented]** Evidence: test `polling_mean_interval_matches_the_renewal_estimate`, `README.md`.
 

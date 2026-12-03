@@ -8,7 +8,7 @@
 ## Glossary
 - **The build:** the DS18B20 firmware in `src/`. It is the only part meant to run on a board.
 - **The analog path:** the NTC thermistor chain and ADC dithering. A model and an assembly exercise, not a build.
-- **Modeled, simulated, measured:** modeled is a calculation from assumed values; simulated is a program run on a host or on simavr; measured would be a reading from a real device. **Nothing in this repository is measured.**
+- **Modelled, simulated, measured:** modelled is a calculation from assumed values; simulated is a program run on a host or on simavr; measured would be a reading from a real device. **Nothing in this repository is measured.**
 - **simavr:** the AVR simulator used for the assembly programs.
 
 ## Requirements
@@ -33,7 +33,7 @@
 **User Story:** As a learner, I want to know how a polled second drifts, how a timer fixes it, and what sleeping would save.
 
 #### Acceptance Criteria
-3.1 THE SYSTEM SHALL model timer compare values, polling against interrupt sampling and battery life with sleep, and check the timer behavior on simulated hardware. **[Implemented]** (as models and simulator programs) Evidence: `test/simulations/sim_timer.cpp`, `sim_sampling.cpp`, `sim_battery.cpp`, `test/assembly/timer_tick.S`. Detail: `.kiro/specs/sampling-and-timing/`.
+3.1 THE SYSTEM SHALL model timer compare values, polling against interrupt sampling and battery life with sleep, and check the timer behaviour on simulated hardware. **[Implemented]** (as models and simulator programs) Evidence: `test/simulations/sim_timer.cpp`, `sim_sampling.cpp`, `sim_battery.cpp`, `test/assembly/timer_tick.S`. Detail: `.kiro/specs/sampling-and-timing/`.
 
 3.2 THE SYSTEM SHALL use a timer interrupt and sleep in the firmware. **[Planned]** Not implemented. The firmware polls `millis()` and never sleeps.
 
@@ -69,7 +69,7 @@
 **User Story:** As a reader, I want to know what is real, what is simulated and what was not run.
 
 #### Acceptance Criteria
-7.1 THE SYSTEM SHALL label every result as modeled or simulated and state its assumptions. **[Implemented]** Evidence: `README.md`, `test/assembly/README.md`, `test/simulations/README.md`.
+7.1 THE SYSTEM SHALL label every result as modelled or simulated and state its assumptions. **[Implemented]** Evidence: `README.md`, `test/assembly/README.md`, `test/simulations/README.md`.
 
 7.2 THE SYSTEM SHALL keep the DS18B20 build and the NTC thermistor path separate in the text and the diagrams. **[Implemented]** Evidence: `README.md` ("Two separate sensor paths").
 

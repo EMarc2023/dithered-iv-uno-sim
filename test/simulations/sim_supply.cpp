@@ -1,4 +1,4 @@
-// Modeled estimate of the 5 V rail: Uno + DS18B20 + I2C LCD. Not a measurement.
+// Modelled estimate of the 5 V rail: Uno + DS18B20 + I2C LCD. Not a measurement.
 // Build: g++ -std=c++17 -Wall -o sim_supply sim_supply.cpp && ./sim_supply
 #include <cstdio>
 #include <filesystem>
@@ -8,7 +8,7 @@
 using namespace supply;
 
 int main() {
-  printf("MODELED ESTIMATES, not measurements.\nAssumed values:\n");
+  printf("MODELLED ESTIMATES, not measurements.\nAssumed values:\n");
   printf("  Source        %.2f V, series R %.2f ohm (cable + polyfuse)\n", V_SRC, R_SRC);
   printf("  Uno board     %.2f mA\n", I_UNO * 1e3);
   printf("  LCD logic     %.2f mA, backlight %.2f mA\n", I_LCD_LOGIC * 1e3, I_LCD_BL * 1e3);

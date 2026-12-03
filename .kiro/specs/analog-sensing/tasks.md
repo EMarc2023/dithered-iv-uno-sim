@@ -29,7 +29,7 @@
   - _Requirements: 7.1, 7.2_
 
 - [x] 7. Show the dither effect in °C: estimated against true temperature, with an ideal line
-  - Evidence: `test/simulations/sim_dither_temperature.cpp`, `test/plots/dither_temperature.csv`, `test/plots/dither_temperature_hot.csv`, `test/plots/dither_temperature_range.csv`, `test/plots/dither_temperature_estimate.svg`, `test/plots/dither_temperature_estimate_hot.svg`, `test/plots/dither_temperature_resolution.svg`, `README.md` ("Why dithering matters for a temperature reading"), `test/unit/test_docs.py`, `test/unit/test_analog_models.cpp`. Modeled only.
+  - Evidence: `test/simulations/sim_dither_temperature.cpp`, `test/plots/dither_temperature.csv`, `test/plots/dither_temperature_hot.csv`, `test/plots/dither_temperature_range.csv`, `test/plots/dither_temperature_estimate.svg`, `test/plots/dither_temperature_estimate_hot.svg`, `test/plots/dither_temperature_resolution.svg`, `README.md` ("Why dithering matters for a temperature reading"), `test/unit/test_docs.py`, `test/unit/test_analog_models.cpp`. Modelled only.
   - _Requirements: 5.5_
 
 ## Outstanding
@@ -57,8 +57,8 @@
   - Done when: the amplitude at the ADC input is measured and the dithered error is measured on a board.
   - _Requirements: 6.6_
 
-- [ ] 13. Measure the real ADC's transfer behavior, noise and offset
-  - Why open: simavr cannot settle round-to-nearest versus truncation, and the model is an ideal quantizer.
+- [ ] 13. Measure the real ADC's transfer behaviour, noise and offset
+  - Why open: simavr cannot settle round-to-nearest versus truncation, and the model is an ideal quantiser.
   - Done when: measured code transitions and noise are compared with the model and the difference is documented.
   - _Requirements: 8.1, 8.2_
 

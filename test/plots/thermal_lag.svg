@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="sans-serif" font-size="12">
 <rect width="800" height="480" fill="white"/>
-<text x="400.0" y="22" text-anchor="middle" font-size="15">Thermal lag: air minus die, no self-heating (modeled)</text>
+<text x="400.0" y="22" text-anchor="middle" font-size="15">Thermal lag: air minus die, no self-heating (modelled)</text>
 <text x="360.0" y="468" text-anchor="middle">Time (s)</text>
 <text transform="translate(16,232.5) rotate(-90)" text-anchor="middle">Lag (C)</text>
 <line x1="185.7" y1="40" x2="185.7" y2="425" stroke="#ddd"/><text x="185.7" y="441" text-anchor="middle">200</text>

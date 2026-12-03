@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="sans-serif" font-size="12">
 <rect width="800" height="480" fill="white"/>
-<text x="400.0" y="22" text-anchor="middle" font-size="15">Timer1 best achievable period error per target (modeled)</text>
+<text x="400.0" y="22" text-anchor="middle" font-size="15">Timer1 best achievable period error per target (modelled)</text>
 <text x="360.0" y="468" text-anchor="middle">Target: 1=1 s 2=500 ms 3=100 ms 4=10 ms 5=1 ms 6=100 us 7=7 ms 8=333.3 ms 9=12.345 ms 10=5 s</text>
 <text transform="translate(16,232.5) rotate(-90)" text-anchor="middle">log10(1 + |error in ppm|): 0 = exact, 1.1 = 12 ppm, 5.2 = 16%</text>
 <line x1="99.0" y1="40" x2="99.0" y2="425" stroke="#ddd"/><text x="99.0" y="441" text-anchor="middle">1</text>

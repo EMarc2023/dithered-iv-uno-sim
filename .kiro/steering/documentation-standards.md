@@ -163,3 +163,28 @@ Before completing documentation changes:
 - Report unverified claims and outstanding work.
 
 In any case, technical accuracy takes precedence over cosmetic polish or unnecessary verbosity.
+
+10. Language: Australian English
+
+Write all documentation, code comments and user-facing strings (printed output, plot titles) in Australian English, as standardised by the Macquarie Dictionary and the Australian Government Style Manual. Where the dictionary lists variant spellings, use the first entry, as the Style Manual's spelling guidance advises.
+
+Style sheet for this project:
+
+| Use | Not |
+|---|---|
+| analog (electronics: analog signal, sensor, input, circuit, analog-to-digital) | analogue, which is kept for the "analogous" sense only. The Macquarie first entry was not checked; this is a project decision recorded under the Style Manual's style-sheet guidance |
+| modelled, modelling, labelled | modeled, modeling, labeled |
+| quantise, quantisation, quantiser, digitise, initialise, summarise (-ise forms) | quantize, quantization, ... (-ize forms) |
+| behaviour, colour | behavior, color |
+| centre, centred | center, centered |
+| licence (noun), license (verb) | license (noun) |
+| towards | toward |
+| maths | math |
+| program (software) | programme |
+
+Keep the original spelling where changing it would change meaning or break something:
+
+- Identifiers, file and folder names, and anything in a code span: `analog_models.h`, the `analog::` namespace, `sim_analog`, `analog.csv`, `.kiro/specs/analog-sensing/`, test names, `analogRead()`, clang-tidy check names. (These already use the project's spelling of analog.)
+- Proper names and published titles: Analog Devices, MIT License, *Quantization Noise* (Widrow and Kollár).
+- Quoted output, which must match what the program prints.
+- Legal text in `LICENSE`.

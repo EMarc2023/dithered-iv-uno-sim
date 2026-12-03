@@ -94,11 +94,11 @@ The undithered staircase matches exactly. The dithered results differ because th
 
 The harness was also checked by breaking the assembly on purpose (wrong LFSR taps, a missing `inc`, the high byte of the sum not added, 63 samples, the LFSR state not saved, an 8-bit second value, one LFSR step instead of eight, the dither flag ignored, dither never applied). Each of these made checks fail. One change was not detected: reading `ADCH` before `ADCL`. It gives the same result when one conversion is polled at a time, because no new conversion can finish between the two reads. The code keeps the datasheet order (`ADCL` first).
 
-### How the analog side is modeled
+### How the analog side is modelled
 
 The harness plays the analog circuit, because simavr has none. At the start of every ADC conversion it reads `OCR0A`, adds the dither offset to the sensor voltage, converts with the project's ADC model (`analog::adcCode`, round to nearest, 1024 steps), and feeds simavr the millivolt value that makes simavr return exactly that code. simavr's own ADC arithmetic is bypassed (see "Limits" below).
 
-Not modeled: the PWM ripple, the RC filter settling time, `OCR0A` double buffering in fast PWM, ADC noise and nonlinearity. A real build would need the dither amplitude and filter set and checked on a bench.
+Not modelled: the PWM ripple, the RC filter settling time, `OCR0A` double buffering in fast PWM, ADC noise and nonlinearity. A real build would need the dither amplitude and filter set and checked on a bench.
 
 ## Timer1 tick and millis() polling (step C)
 
@@ -183,7 +183,7 @@ simavr's `BREAK` instruction does nothing without a debugger attached, so the ha
 
 ## Limits to know about
 
-- **simavr's ADC is not the model's ADC.** simavr takes the input as whole millivolts and converts with `mV * 1023 / vref`, truncated. This project's model rounds `v / 5 V * 1024` to the nearest code, and the ATmega328P datasheet formula uses 1024. So simavr cannot validate the ADC quantization model. Step B does not use the ADC (the routine takes a code), so it is not affected. Step A injects codes by choosing the input millivolts that make simavr return the code wanted. The ADC timing is not affected: simavr samples the input about 2 ADC clocks after a start and completes the conversion after about 13, and the measured 1686 cycles per sample (with the loop code) agrees with the datasheet's 13 clocks.
+- **simavr's ADC is not the model's ADC.** simavr takes the input as whole millivolts and converts with `mV * 1023 / vref`, truncated. This project's model rounds `v / 5 V * 1024` to the nearest code, and the ATmega328P datasheet formula uses 1024. So simavr cannot validate the ADC quantisation model. Step B does not use the ADC (the routine takes a code), so it is not affected. Step A injects codes by choosing the input millivolts that make simavr return the code wanted. The ADC timing is not affected: simavr samples the input about 2 ADC clocks after a start and completes the conversion after about 13, and the measured 1686 cycles per sample (with the loop code) agrees with the datasheet's 13 clocks.
 - The analog dither path (PWM, filter, summing resistor, amplitude) exists only as the harness model described above.
 - The `millis()` in `timer_tick.S` is a re-implementation of the Arduino core's algorithm, not the core's own code, and the pass-time distribution is assumed. The clock is taken as exactly 16 MHz, so a real board's oscillator error is not in these numbers. The Uno's ceramic resonator is typically only accurate to about 0.5 %.
 - The beta-model NTC curve is itself a model. This work shows that the integer routine matches it, not that it matches a real thermistor.

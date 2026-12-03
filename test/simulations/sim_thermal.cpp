@@ -1,4 +1,4 @@
-// Modeled thermal transient of a DS18B20: bare TO-92 vs waterproof probe, with self-heating.
+// Modelled thermal transient of a DS18B20: bare TO-92 vs waterproof probe, with self-heating.
 // Lumped RC chain (die -> body -> [sheath] -> still air), RK4 fixed step. Estimates, not measurements.
 // Build: g++ -std=c++17 -Wall -o sim_thermal sim_thermal.cpp && ./sim_thermal
 #include "analog_models.h"
@@ -46,7 +46,7 @@ static void run(const Chain &c, double die[], double dieNo[], double *meanRise, 
 }
 
 int main() {
-  printf("MODELED ESTIMATES, not measurements. RK4, dt = %.0f ms.\nAssumed values:\n", DT * 1e3);
+  printf("MODELLED ESTIMATES, not measurements. RK4, dt = %.0f ms.\nAssumed values:\n", DT * 1e3);
   printf("  Bare TO-92:  die 0.005 J/K, body 0.1 J/K; die->body 20 K/W, body->air 180 K/W (200 K/W total)\n");
   printf(
       "  Probe:       adds stainless sheath 0.7 J/K; die->body 20, body->sheath 30, sheath->air 106 K/W (156 K/W "

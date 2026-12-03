@@ -1,6 +1,6 @@
 # Design Document: Analog sensing (NTC thermistor, ADC dithering, calibration)
 
-> **Retrospective document.** It describes the repository as it is on 2026-12-03. None of this is in the firmware. Every figure is modeled or simulated, not measured.
+> **Retrospective document.** It describes the repository as it is on 2026-12-03. None of this is in the firmware. Every figure is modelled or simulated, not measured.
 
 ## Overview
 The same formulas exist in three places, and each place checks the others:
@@ -35,7 +35,7 @@ The same formulas exist in three places, and each place checks the others:
 | Output | r25:r24 = temperature in 1/16 °C (signed), or 0x8000 if the code is outside 25..989 |
 | Table | 62 entries of 16 bits, node n at code 16n, first node n = 1, generated into `ntc_table.inc` |
 | Algorithm | `node = code >> 4`, `frac = code & 15`, `T = table[node] + ((delta x frac + 8) >> 4)` where `delta = table[node+1] - table[node]` |
-| Why unsigned math is exact | the table rises with the code, so `delta` is never negative; the generator refuses a table that does not rise, and checks that `delta x 15 + 8` fits 16 bits |
+| Why unsigned maths is exact | the table rises with the code, so `delta` is never negative; the generator refuses a table that does not rise, and checks that `delta x 15 + 8` fits 16 bits |
 | Cost | 66 cycles in range (15 to 20 out of range), image 232 bytes with the test stub and the table |
 | Accuracy | at most 0.068 °C from -10 °C to 50 °C, 0.15 °C from -20 °C to 85 °C, 1.0 °C over -40 °C to 125 °C |
 
@@ -78,8 +78,8 @@ simavr has no analog circuit. At the start of each conversion the harness reads 
 During development each harness was also checked by breaking the assembly on purpose (7 breaks for the NTC routine, 10 for the dither routine, one of which, reading ADCH before ADCL, does not change the result and is not detected). That was done by hand and is not automated.
 
 ## Limitations
-- Ideal quantizer: no ADC noise, offset, gain error, nonlinearity or reference drift in the dither model.
+- Ideal quantiser: no ADC noise, offset, gain error, nonlinearity or reference drift in the dither model.
 - simavr's ADC differs from the model (truncation, whole millivolts), so it cannot validate the rounding rule.
 - The beta model is a model. A real thermistor differs by its tolerance, and nothing here shows how much.
-- The dither network and its amplitude exist only as a harness assumption. PWM ripple, RC settling and OCR0A double buffering are not modeled.
+- The dither network and its amplitude exist only as a harness assumption. PWM ripple, RC settling and OCR0A double buffering are not modelled.
 - No part of this runs in the firmware or on a board.

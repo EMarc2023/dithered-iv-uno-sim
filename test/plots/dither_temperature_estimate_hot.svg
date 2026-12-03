@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="sans-serif" font-size="12">
 <rect width="800" height="480" fill="white"/>
-<text x="400.0" y="22" text-anchor="middle" font-size="15">Estimated vs true temperature, 84 to 86 C (modeled NTC, N=64)</text>
-<text x="360.0" y="468" text-anchor="middle">True (modeled) temperature (C)</text>
+<text x="400.0" y="22" text-anchor="middle" font-size="15">Estimated vs true temperature, 84 to 86 C (modelled NTC, N=64)</text>
+<text x="360.0" y="468" text-anchor="middle">True (modelled) temperature (C)</text>
 <text transform="translate(16,232.5) rotate(-90)" text-anchor="middle">Estimated temperature (C)</text>
 <line x1="70.0" y1="40" x2="70.0" y2="425" stroke="#ddd"/><text x="70.0" y="441" text-anchor="middle">84</text>
 <line x1="360.0" y1="40" x2="360.0" y2="425" stroke="#ddd"/><text x="360.0" y="441" text-anchor="middle">85</text>

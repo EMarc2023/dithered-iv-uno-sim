@@ -8,7 +8,7 @@
   - Evidence: `src/main.cpp`; commit `6018a5b` (first commit).
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 3.1, 3.2, 3.4, 4.1, 6.1_
 
-- [x] 2. Extract pure logic into `src/temperature.h` without changing behavior
+- [x] 2. Extract pure logic into `src/temperature.h` without changing behaviour
   - Evidence: `src/temperature.h`; commit `9922144`. The output of `test/simulations/sim.cpp` was identical before and after.
   - _Requirements: 5.1, 3.3, 2.6_
 

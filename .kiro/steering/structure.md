@@ -26,7 +26,7 @@ Each of `test/simulations/`, `test/plotting-tools/` and `test/assembly/` has its
 ## What lives where
 | If you are adding... | Put it in | Also do |
 |---|---|---|
-| Firmware behavior | `src/main.cpp`; pure logic goes in `src/temperature.h` | add a test in `test/unit/test_firmware.cpp` or `test_temperature.cpp` |
+| Firmware behaviour | `src/main.cpp`; pure logic goes in `src/temperature.h` | add a test in `test/unit/test_firmware.cpp` or `test_temperature.cpp` |
 | A formula shared by simulations or tests | a header in `test/simulations/` (`analog_models.h`, `supply_model.h`, `models.h`, `timer_model.h`, `battery_model.h`, `sampling_model.h`) | add a unit test in `test/unit/` |
 | A new simulation | `test/simulations/sim_<name>.cpp`, writing to `test/plots/` (the relative path ../plots/ from the simulations folder) | regenerate CSVs, run `make_svg.py`, commit; `make test-sims` picks it up by name |
 | A new AVR program | `test/assembly/<name>.S` with a test stub, a C++ reference and a harness | add targets to the `Makefile` and a row to `test/assembly/README.md` |

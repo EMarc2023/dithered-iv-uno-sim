@@ -1,5 +1,5 @@
-// Modeled ADC input-voltage -> output-code transfer characteristic with and without dither.
-// 10-bit, 5 V ref Uno ADC, ideal quantizer. Dither and noise are modeled, not measured.
+// Modelled ADC input-voltage -> output-code transfer characteristic with and without dither.
+// 10-bit, 5 V ref Uno ADC, ideal quantiser. Dither and noise are modelled, not measured.
 // Build: g++ -std=c++17 -Wall -o sim_dither sim_dither.cpp && ./sim_dither
 #include <cmath>
 #include <cstdio>
@@ -78,7 +78,7 @@ int main() {
   }
 
   printf(
-      "MODELED. 10-bit ADC, 5 V ref, 1 LSB = %.3f mV. Dither: triangular +-%.1f LSB (rms %.3f LSB), seed 12345.\n"
+      "MODELLED. 10-bit ADC, 5 V ref, 1 LSB = %.3f mV. Dither: triangular +-%.1f LSB (rms %.3f LSB), seed 12345.\n"
       "Averaging N = %d samples. Error = recovered - true input, in LSB; temperature column assumes TMP36 at 10 "
       "mV/C.\n\n",
       LSB * 1e3, DITHER_LSB, DITHER_LSB / sqrt(6.0), N);

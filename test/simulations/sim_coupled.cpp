@@ -1,4 +1,4 @@
-// Modeled coupled system: supply rail (RLC) -> ADC reference, and self-heating -> sensor temperature.
+// Modelled coupled system: supply rail (RLC) -> ADC reference, and self-heating -> sensor temperature.
 // Three sensors share the same Uno 5 V rail: DS18B20 (digital), TMP36 (analog, absolute output) and an NTC divider
 // (analog, ratiometric). ADC reference = rail (AVcc), firmware assumes 5.00 V. Estimates, not measurements.
 // Build: g++ -std=c++17 -Wall -o sim_coupled sim_coupled.cpp && ./sim_coupled      (takes a few seconds)
@@ -29,7 +29,7 @@ static double q(double t) { return analog::ds18b20Quantize(t); }
 
 int main() {
   Rail rail;
-  printf("MODELED ESTIMATES, not measurements.\nAssumed values:\n");
+  printf("MODELLED ESTIMATES, not measurements.\nAssumed values:\n");
   printf(
       "  Rail: 5 V source, R %.2f ohm, L %.0f uH, C %.0f uF (ESR %.0f mohm); loads: Uno+LCD logic %.1f mA, TMP36 %.0f "
       "uA,\n"

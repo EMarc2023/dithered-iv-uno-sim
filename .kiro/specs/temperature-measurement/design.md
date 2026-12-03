@@ -59,6 +59,6 @@ No persistent data. Constants in `src/main.cpp`: `ONE_WIRE_PIN = 2`, `LCD_ADDRES
 Run with `make test-cpp`.
 
 ## Limitations
-- Tested only against mocks. The mocks follow the library behavior the sketch relies on; they are not the libraries.
+- Tested only against mocks. The mocks follow the library behaviour the sketch relies on; they are not the libraries.
 - `millis()` is 64-bit on the host and 32-bit on the Uno, so the wrap-around is untested.
 - The sketch busy-polls, so the CPU never sleeps (`.kiro/specs/sampling-and-timing/design.md`).

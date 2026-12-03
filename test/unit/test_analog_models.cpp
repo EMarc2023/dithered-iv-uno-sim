@@ -1,4 +1,4 @@
-// Unit tests for test/simulations/analog_models.h: ADC, NTC divider, TMP36/LM35, DS18B20 quantization, dither.
+// Unit tests for test/simulations/analog_models.h: ADC, NTC divider, TMP36/LM35, DS18B20 quantisation, dither.
 #include "../simulations/analog_models.h"
 
 #include <cmath>
@@ -103,7 +103,7 @@ TEST(ntc_round_trip_through_adc_is_within_a_tenth_of_a_degree_from_0_to_50c) {
 }
 
 TEST(ntc_round_trip_error_in_documented_range_stays_below_0_07c) {
-  // README: quantization error stays within about 0.06 C from -10 to 50 C.
+  // README: quantisation error stays within about 0.06 C from -10 to 50 C.
   for (int h = -20; h <= 100; h++) {
     const double t = h * 0.5;
     CHECK_NEAR(ntcTemperatureFromCode(adcCode(ntcDividerVoltage(t))), t, 0.07);
@@ -140,7 +140,7 @@ TEST(lm35_cannot_read_negative_on_a_single_supply) {
   CHECK_NEAR(lm35Temperature(adcCode(lm35Voltage(-10.0)), VREF), 0.0, 1e-12);
 }
 
-// ---- DS18B20 quantization ----
+// ---- DS18B20 quantisation ----
 TEST(ds18b20_quantizes_to_sixteenths) {
   CHECK_NEAR(ds18b20Quantize(25.03), 25.0, 1e-12);
   CHECK_NEAR(ds18b20Quantize(25.04), 25.0625, 1e-12);

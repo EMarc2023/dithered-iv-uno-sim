@@ -133,19 +133,19 @@ def main():
     for key, title, yl, cols in [
         (
             "analog_voltage",
-            "Sensor output voltage vs temperature (modeled)",
+            "Sensor output voltage vs temperature (modelled)",
             "Voltage (V)",
             ("tmp36_V", "lm35_V", "ntc_V"),
         ),
         (
             "analog_counts",
-            "ADC counts vs temperature (10-bit, 5 V ref, modeled)",
+            "ADC counts vs temperature (10-bit, 5 V ref, modelled)",
             "Counts (0-1023)",
             ("tmp36_cnt", "lm35_cnt", "ntc_cnt"),
         ),
         (
             "analog_error",
-            "Quantization error vs temperature (modeled)",
+            "Quantisation error vs temperature (modelled)",
             "Recovered - true (C)",
             ("tmp36_err_C", "lm35_err_C", "ntc_err_C"),
         ),
@@ -153,7 +153,7 @@ def main():
         lines(key, title, yl, a, "T_C", list(zip(["TMP36", "LM35", "NTC 10k"], cols, strict=True)))
     lines(
         "ntc_current",
-        "NTC divider current vs temperature (modeled)",
+        "NTC divider current vs temperature (modelled)",
         "Current (uA)",
         a,
         "T_C",
@@ -163,7 +163,7 @@ def main():
     a_sorted = sorted(a, key=lambda r: float(r["ntc_V"]))
     lines(
         "ntc_calibration",
-        "NTC calibration curve: temperature vs A0 voltage (modeled)",
+        "NTC calibration curve: temperature vs A0 voltage (modelled)",
         "Temperature (C)",
         a_sorted,
         "ntc_V",
@@ -171,13 +171,13 @@ def main():
         xl="Voltage at A0 (V)",
     )
     sp = rows(PLOTS_DIR / "supply.csv")
-    bars("supply_current", "5 V rail current per case (modeled)", "Current (mA)", sp, "I_mA", "#3b7dd8")
-    bars("supply_power", "Power at board rail per case (modeled)", "Power (mW)", sp, "P_mW", "#d8693b")
+    bars("supply_current", "5 V rail current per case (modelled)", "Current (mA)", sp, "I_mA", "#3b7dd8")
+    bars("supply_power", "Power at board rail per case (modelled)", "Power (mW)", sp, "P_mW", "#d8693b")
 
     d = rows(PLOTS_DIR / "dither.csv")
     lines(
         "dither_transfer",
-        "ADC transfer characteristic, zoom (modeled, N=64)",
+        "ADC transfer characteristic, zoom (modelled, N=64)",
         "Output (counts)",
         d,
         "V_mV",
@@ -186,7 +186,7 @@ def main():
     )
     lines(
         "dither_error",
-        "Quantization error vs input, zoom (modeled, N=64)",
+        "Quantisation error vs input, zoom (modelled, N=64)",
         "Recovered - true (LSB)",
         d,
         "V_mV",
@@ -199,7 +199,7 @@ def main():
     )
     lines(
         "dither_compare",
-        "Dither vs no dither: error vs input, zoom (modeled, N=64)",
+        "Dither vs no dither: error vs input, zoom (modelled, N=64)",
         "Recovered - true (LSB)",
         d,
         "V_mV",
@@ -214,16 +214,16 @@ def main():
     ):
         lines(
             stem,
-            f"Estimated vs true temperature, {window} (modeled NTC, N=64)",
+            f"Estimated vs true temperature, {window} (modelled NTC, N=64)",
             "Estimated temperature (C)",
             rows(PLOTS_DIR / csv_name),
             "T_true_C",
             [("Ideal", "T_true_C"), ("No dither", "T_nodither_C"), ("Dither + 64", "T_dither_C")],
-            xl="True (modeled) temperature (C)",
+            xl="True (modelled) temperature (C)",
         )
     lines(
         "dither_temperature_resolution",
-        "Temperature error over one ADC step vs temperature (modeled NTC)",
+        "Temperature error over one ADC step vs temperature (modelled NTC)",
         "Error (C)",
         rows(PLOTS_DIR / "dither_temperature_range.csv"),
         "T_C",
@@ -232,14 +232,14 @@ def main():
             ("RMS, no dither", "rms_nodither_C"),
             ("RMS, dither + 64", "rms_dither_C"),
         ],
-        xl="True (modeled) temperature (C)",
+        xl="True (modelled) temperature (C)",
     )
 
     # ---- transient / thermal / coupled models (sim_transient_supply, sim_thermal, sim_coupled) ----
     ir = rows(PLOTS_DIR / "inrush.csv")
     lines(
         "inrush_voltage",
-        "Power-up: board rail voltage (modeled RLC)",
+        "Power-up: board rail voltage (modelled RLC)",
         "Rail voltage (V)",
         ir,
         "t_us",
@@ -248,7 +248,7 @@ def main():
     )
     lines(
         "inrush_current",
-        "Power-up: inductor (cable) current (modeled RLC)",
+        "Power-up: inductor (cable) current (modelled RLC)",
         "Current (mA)",
         ir,
         "t_us",
@@ -258,7 +258,7 @@ def main():
     ls = rows(PLOTS_DIR / "loadstep.csv")
     lines(
         "loadstep_dip",
-        "Rail response to +20 mA backlight step at 50 us (modeled)",
+        "Rail response to +20 mA backlight step at 50 us (modelled)",
         "Rail change (mV)",
         ls,
         "t_us",
@@ -269,7 +269,7 @@ def main():
     capx = "Capacitor: 1 = 100 nF ceramic, 2 = 10 uF ceramic, 3 = 100 uF electrolytic"
     bars(
         "loadstep_peak",
-        "Peak rail dip for +20 mA step (modeled)",
+        "Peak rail dip for +20 mA step (modelled)",
         "Peak dip (mV)",
         lsum,
         "dip_BL_mV",
@@ -278,7 +278,7 @@ def main():
     )
     bars(
         "loadstep_settle",
-        "Settling time after +20 mA step (modeled)",
+        "Settling time after +20 mA step (modelled)",
         "Settle to within 5% (us)",
         lsum,
         "settle_BL_us",
@@ -288,7 +288,7 @@ def main():
     th = rows(PLOTS_DIR / "thermal.csv")
     lines(
         "thermal_step",
-        "Room 20 to 30 C step: true vs DS18B20 reading (modeled)",
+        "Room 20 to 30 C step: true vs DS18B20 reading (modelled)",
         "Temperature (C)",
         th,
         "t_s",
@@ -297,7 +297,7 @@ def main():
     )
     lines(
         "thermal_lag",
-        "Thermal lag: air minus die, no self-heating (modeled)",
+        "Thermal lag: air minus die, no self-heating (modelled)",
         "Lag (C)",
         th,
         "t_s",
@@ -306,7 +306,7 @@ def main():
     )
     lines(
         "thermal_selfheat",
-        "Self-heating offset (5 mW, 75% duty, modeled)",
+        "Self-heating offset (5 mW, 75% duty, modelled)",
         "Die rise (C)",
         th,
         "t_s",
@@ -316,7 +316,7 @@ def main():
     cp = rows(PLOTS_DIR / "coupled.csv")
     lines(
         "coupled_rail",
-        "Coupled model: rail at each reading (modeled)",
+        "Coupled model: rail at each reading (modelled)",
         "Rail voltage (V)",
         cp,
         "t_s",
@@ -325,7 +325,7 @@ def main():
     )
     lines(
         "coupled_tmp36_stack",
-        "Coupled model: TMP36 error contributions (modeled)",
+        "Coupled model: TMP36 error contributions (modelled)",
         "Error (C)",
         cp,
         "t_s",
@@ -340,7 +340,7 @@ def main():
     )
     lines(
         "coupled_total",
-        "Coupled model: total reading error per sensor (modeled)",
+        "Coupled model: total reading error per sensor (modelled)",
         "Reading - air (C)",
         cp,
         "t_s",
@@ -352,7 +352,7 @@ def main():
     tm = rows(PLOTS_DIR / "timer.csv")
     bars(
         "timer_error",
-        "Timer1 best achievable period error per target (modeled)",
+        "Timer1 best achievable period error per target (modelled)",
         "log10(1 + |error in ppm|): 0 = exact, 1.1 = 12 ppm, 5.2 = 16%",
         tm,
         "t1_log10_1p_err",
@@ -362,7 +362,7 @@ def main():
     tsw = rows(PLOTS_DIR / "timer_sweep.csv")
     lines(
         "timer_reach",
-        "Best achievable period vs target, log10 scale (modeled)",
+        "Best achievable period vs target, log10 scale (modelled)",
         "log10 achieved period (s)",
         tsw,
         "log10_target_s",
@@ -403,7 +403,7 @@ def main():
     sa = rows(PLOTS_DIR / "sampling.csv")
     lines(
         "sampling_interval",
-        "Interval between readings: polling vs Timer1 flag (modeled)",
+        "Interval between readings: polling vs Timer1 flag (modelled)",
         "Interval (ms)",
         sa[1:],
         "sample",
@@ -412,7 +412,7 @@ def main():
     )
     lines(
         "sampling_drift",
-        "Cumulative drift vs sample index (modeled)",
+        "Cumulative drift vs sample index (modelled)",
         "Drift (ms)",
         sa,
         "sample",
@@ -421,7 +421,7 @@ def main():
     )
     grouped_bars(
         "sampling_hist",
-        "Histogram of intervals, 0.5 ms bins (modeled)",
+        "Histogram of intervals, 0.5 ms bins (modelled)",
         "Interval (ms)",
         "Count",
         rows(PLOTS_DIR / "sampling_hist.csv"),

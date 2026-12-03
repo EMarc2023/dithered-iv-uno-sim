@@ -26,7 +26,7 @@
 | `format`, `format-check` | clang-format and `ruff format` |
 
 ## Static analysis settings
-- `.clang-tidy`: `bugprone-*`, `clang-analyzer-*`, `performance-*`, `misc-*`, a few `modernize-*` and `readability-*`, minus noisy checks (internal linkage, const correctness, throwing static initialization, easily swappable parameters), warnings as errors. Header filter covers `src/`, `test/unit/` and the model headers.
+- `.clang-tidy`: `bugprone-*`, `clang-analyzer-*`, `performance-*`, `misc-*`, a few `modernize-*` and `readability-*`, minus noisy checks (internal linkage, const correctness, throwing static initialisation, easily swappable parameters), warnings as errors. Header filter covers `src/`, `test/unit/` and the model headers.
 - `cppcheck 2.19.0` with `--enable=warning,style,performance,portability --inline-suppr`, `useStlAlgorithm` suppressed, mock headers suppressed.
 - `ruff` rules `E, F, W, I, B, UP, C4, SIM, RUF`, line length 120.
 

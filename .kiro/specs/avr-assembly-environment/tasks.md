@@ -12,7 +12,7 @@
   - Evidence: `test/assembly/ntc_lookup.S`, `ntc_test_stub.S`, `ntc_fixed.h`, `ntc_harness.cpp`, `gen_ntc_table.cpp`; commit `8fbab2a`. Result: 0 mismatches over 1024 codes, 0 ABI violations, 66 cycles.
   - _Requirements: 2.1, 2.4_
 
-- [x] 3. 64-sample dithered ADC reading with reference and harness (analog side modeled in the harness)
+- [x] 3. 64-sample dithered ADC reading with reference and harness (analog side modelled in the harness)
   - Evidence: `test/assembly/adc_oversample.S`, `adc_test_stub.S`, `adc_oversample_ref.h`, `adc_harness.cpp`; commit `52253cc`.
   - _Requirements: 2.2, 4.1_
 

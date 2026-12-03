@@ -1,4 +1,4 @@
-// Modeled analog sensor path to the Uno 10-bit ADC (5 V ref). Not a measurement.
+// Modelled analog sensor path to the Uno 10-bit ADC (5 V ref). Not a measurement.
 // Build: g++ -std=c++17 -Wall -o sim_analog sim_analog.cpp && ./sim_analog
 #include <cmath>
 #include <cstdio>
@@ -17,7 +17,7 @@ using analog::VREF;
 
 int main() {
   printf(
-      "MODELED ESTIMATES. TMP36: 500 mV + 10 mV/C. LM35: 10 mV/C (0 V at 0 C, so negative C\n"
+      "MODELLED ESTIMATES. TMP36: 500 mV + 10 mV/C. LM35: 10 mV/C (0 V at 0 C, so negative C\n"
       "reads 0 on a single-supply input). NTC: 10k @25C, B=3950, 10k fixed, 5V, 10-bit ADC.\n"
       "Counts = round(V/5*1024) clamped 0..1023; one count = 4.883 mV.\n\n");
   printf("%5s | %7s %5s %7s %6s | %7s %5s %7s %6s | %7s %8s %5s %7s %6s\n", "T C", "TMP36 V", "cnt", "T rec", "err",

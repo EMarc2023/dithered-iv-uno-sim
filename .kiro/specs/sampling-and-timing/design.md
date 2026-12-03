@@ -7,7 +7,7 @@ Four layers, each checking the one above:
 
 | Layer | Where | Role |
 |---|---|---|
-| Firmware | `src/main.cpp` | the real behavior: poll `millis()` once per pass |
+| Firmware | `src/main.cpp` | the real behaviour: poll `millis()` once per pass |
 | Arithmetic model | `test/simulations/timer_model.h`, `sim_timer.cpp` | which prescaler and compare value give a period |
 | Sampling model | `test/simulations/sampling_model.h`, `sim_sampling.cpp` | polling against a Timer1 flag on a fake clock |
 | Simulated hardware | `test/assembly/timer_tick.S`, `tick_harness.cpp` | the same ideas on an ATmega328P in simavr |
@@ -29,7 +29,7 @@ Results with the default parameters (seed 12345, 1000 readings): polling mean in
 ## Test program on the simulator (`timer_tick.S`)
 One image, three modes chosen by the pins PD1:PD0 (the harness drives them like a jumper):
 
-| Mode | Behavior |
+| Mode | Behaviour |
 |---|---|
 | 0, polling | Timer0 overflow interrupt keeps an Arduino-style `millis()` (+1 each 1.024 ms, plus 1 more each time a fraction of 3 per overflow reaches 125). The loop checks `millis() - last >= 1000` |
 | 1, interrupt flag | Timer1 CTC (prescaler 1024, `OCR1A` 15624) interrupt sets a flag; the loop acts on it |

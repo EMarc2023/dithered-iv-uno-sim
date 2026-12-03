@@ -1,4 +1,4 @@
-// Behavior tests for src/main.cpp, run unmodified against the mock hardware in test/mock/.
+// Behaviour tests for src/main.cpp, run unmodified against the mock hardware in test/mock/.
 // The sketch is included on purpose: the tests run the firmware unmodified against the mocks.
 #include "../../src/main.cpp"  // NOLINT(bugprone-suspicious-include)
 

@@ -1,4 +1,4 @@
-// Modeled arithmetic for AVR timer compare values at 16 MHz. Not a measurement, and it does not
+// Modelled arithmetic for AVR timer compare values at 16 MHz. Not a measurement, and it does not
 // run any register code. The firmware (src/main.cpp) is not changed by this file.
 // Timer1 (16-bit, CTC): period = prescaler * (OCR1A + 1) / 16 MHz, prescaler 1/8/64/256/1024.
 // Timer2 (8-bit, CTC): same formula, prescaler 1/8/32/64/128/256/1024, count 1..256.
@@ -25,7 +25,7 @@ int main() {
   const T targets[] = {
       {"1 s", 1.0},       {"500 ms", 0.5}, {"100 ms", 0.1},      {"10 ms", 0.01},         {"1 ms (1 kHz)", 1e-3},
       {"100 us", 100e-6}, {"7 ms", 7e-3},  {"333.3 ms", 0.3333}, {"12.345 ms", 0.012345}, {"5 s (too long)", 5.0}};
-  printf("MODELED ARITHMETIC, not a measurement of a real Uno.\n");
+  printf("MODELLED ARITHMETIC, not a measurement of a real Uno.\n");
   printf("F_CPU %.0f Hz. Timer1: 16-bit CTC, OCR1A 0..65535 (count 1..65536). Timer2: 8-bit CTC, count 1..256.\n",
          F_CPU);
   printf("Timer0 is used by millis()/delay(): not searched and not to be changed.\n");

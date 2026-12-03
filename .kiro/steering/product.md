@@ -26,17 +26,17 @@ Use these three words exactly: **Implemented**, **Partially implemented**, **Pla
 | NTC thermistor path (divider, calibration curve, temperature from ADC counts) | Partially implemented | A C++ model, plots, and a simulator-verified integer assembly routine exist. There is no firmware for it and no wiring: the build uses the DS18B20 |
 | ADC dithering (triangular ±1 LSB, 64 samples) | Partially implemented | A C++ model and a simulator-verified assembly routine exist. The analog dither hardware (PWM and RC network) has not been built or measured |
 | Calibration | Partially implemented | The model curve, a lookup table generated from it, and a documented procedure exist. No thermistor has been calibrated against a reference |
-| Sampling and timing | Partially implemented | The firmware polls `millis()`. A Timer1 tick (compare value 15624, prescaler 1024) is modeled and checked in assembly on the simulator, and is not in the firmware |
+| Sampling and timing | Partially implemented | The firmware polls `millis()`. A Timer1 tick (compare value 15624, prescaler 1024) is modelled and checked in assembly on the simulator, and is not in the firmware |
 | Sleep and battery life | Planned | An estimate model exists (`sim_battery`). The firmware does not sleep |
 | Supply, thermal and coupled-error models | Implemented as simulations | Every parameter is an assumption. Nothing was measured |
 | AVR assembly environment (simavr) | Implemented | Three routines, a cycle-count check and a blink example, all verified on the simulator. Nothing has been flashed to a real chip |
 | Tests, lint, format checks, CI | Implemented | `make test`, `make lint`, `make format-check`, GitHub Actions |
 
 ## Rules for anything written about this project
-1. **Modeled is not measured.** Every simulation result must say it is modeled and name the assumptions. Do not present a simulated value as a measurement.
+1. **Modelled is not measured.** Every simulation result must say it is modelled and name the assumptions. Do not present a simulated value as a measurement.
 2. **Keep the two sensor paths apart.** The DS18B20 build is real. The NTC thermistor path is a simulation and an assembly exercise. Never describe the NTC path as part of the firmware.
-3. **Say what was verified and how.** Name the check (a `make` target, a test, a harness) or say it was not verified. Untested commands (for example `avrdude` upload) must be labeled as not run.
-4. **Do not change firmware behavior unless asked.** `src/main.cpp` is the working application.
+3. **Say what was verified and how.** Name the check (a `make` target, a test, a harness) or say it was not verified. Untested commands (for example `avrdude` upload) must be labelled as not run.
+4. **Do not change firmware behaviour unless asked.** `src/main.cpp` is the working application.
 5. **Do not invent features.** If it is not in the repository, it is Planned or does not exist.
 
 ## Provenance of the `.kiro/` artefacts

@@ -14,7 +14,7 @@ These are the conventions the repository already follows, taken from its config 
 - **Integer code:** use unsigned types for bit manipulation and shifts. `bugprone-signed-bitwise` flags signed operands, which is why the C++ references use division and modulo (`code / SPACING`, `code % SPACING`) where the assembly shifts and masks. Use `static_cast` for narrowing conversions. Mark locals `const`.
 - **Floats:** no float loop counters (`bugprone-float-loop-counter`); use an integer index.
 - **Determinism:** random numbers use a fixed seed (12345 for `std::mt19937`; `0xACE1` for the LFSR). A run must give the same numbers every time, because CSVs are compared byte for byte.
-- **Tests:** `TEST(descriptive_snake_case_name) { CHECK(...); }` using `test/unit/check.h`. The name states the behavior (`loop_reads_exactly_at_interval`). Each test program ends with `int main() { return runAllTests(); }`.
+- **Tests:** `TEST(descriptive_snake_case_name) { CHECK(...); }` using `test/unit/check.h`. The name states the behaviour (`loop_reads_exactly_at_interval`). Each test program ends with `int main() { return runAllTests(); }`.
 
 ## Python
 - Standard library only for project code. Dev tools come from `pyproject.toml`.
@@ -34,7 +34,7 @@ These are the conventions the repository already follows, taken from its config 
 
 ## Writing: comments, README, specs
 - **Plain language.** Short sentences, one idea each, concrete numbers with units. No filler and no marketing words.
-- **Label every result** as modeled, simulated, or measured. Give the assumption behind a modeled number. This is the most important rule in the project.
+- **Label every result** as modelled, simulated, or measured. Give the assumption behind a modelled number. This is the most important rule in the project.
 - **State what was verified and how**, or say it was not. Never write "should work" for something that was not run.
 - **Cross-references must be true.** `test/unit/test_docs.py` checks every Markdown link and every backticked file name in every `.md` file, and the register tables against the `avr-gcc` header. A new file needs a mention in its folder's README.
 - **Numbers that appear in prose** (cycle counts, error figures) come from a run. Do not round in a way that changes the claim.

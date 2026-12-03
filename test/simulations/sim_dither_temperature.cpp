@@ -1,4 +1,4 @@
-// Modeled effect of ADC dithering on an NTC thermistor temperature estimate, in degrees C.
+// Modelled effect of ADC dithering on an NTC thermistor temperature estimate, in degrees C.
 // Chain: temperature -> NTC resistance -> divider voltage at A0 -> 10-bit ADC code -> temperature.
 // "No dither": one conversion (averaging 64 identical codes gives the same code). "Dither": the average of 64
 // conversions with +-1 LSB triangular dither. Beta model, ideal ADC, assumed values. Nothing here is measured.
@@ -76,7 +76,7 @@ int main() {
   }
   fprintf(f, "T_C,code,C_per_code,rms_nodither_C,rms_dither_C,max_nodither_C,max_dither_C\n");
   printf(
-      "MODELED. NTC 10k beta 3950, 10k divider, 5 V ref, ideal 10-bit ADC, +-1 LSB triangular dither, N = %d, "
+      "MODELLED. NTC 10k beta 3950, 10k divider, 5 V ref, ideal 10-bit ADC, +-1 LSB triangular dither, N = %d, "
       "seed 12345.\nError = estimated - true temperature, over a sweep of +-1 code width around each temperature.\n\n",
       N);
   printf("%6s %5s %9s | %10s %10s | %10s %10s\n", "T C", "code", "C/code", "rms plain", "rms dith", "max plain",

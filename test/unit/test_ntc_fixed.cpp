@@ -80,7 +80,7 @@ TEST(result_is_monotonic_in_code) {
 }
 
 TEST(interpolation_rounds_half_up) {
-  // Between two nodes, frac = 8 halfway: result = t0 + round(delta / 2) with ties rounding up (toward +infinity).
+  // Between two nodes, frac = 8 halfway: result = t0 + round(delta / 2) with ties rounding up (towards +infinity).
   const int node = 20;  // any interior node
   const int code = (node + ntc_table::FIRST_NODE) * ntc_fixed::SPACING + 8;
   const int k = node;

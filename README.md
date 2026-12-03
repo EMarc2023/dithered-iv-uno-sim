@@ -1,6 +1,6 @@
 # Dithered IV: an Arduino Uno temperature sensor and a modelled study of ADC dithering
 
-Dithered IV is an Arduino Uno room-temperature sensor. It also studies a design question: how finely can a low-cost analogue input measure temperature? Computer models, chip-level code on a simulated processor and automated tests show that adding tiny controlled noise before averaging makes modelled readings four to five times finer.
+Dithered IV is an Arduino Uno room-temperature sensor. It also studies a design question: how finely can a low-cost analog input measure temperature? Computer models, chip-level code on a simulated processor and automated tests show that adding tiny controlled noise before averaging makes modelled readings four to five times finer.
 
 **Where to start.** For what the project is and what it found, read "Objectives and engineering question", "Success criteria" and "Key results". To run it, go to "Getting Started". Each code folder has its own README with the details: [test/simulations/README.md](test/simulations/README.md), [test/plotting-tools/README.md](test/plotting-tools/README.md), [test/assembly/README.md](test/assembly/README.md), and [.kiro/README.md](.kiro/README.md) for the Kiro artefacts.
 
@@ -8,12 +8,12 @@ Dithered IV is an Arduino Uno room-temperature sensor. It also studies a design 
 
 A digital thermometer turns a temperature into a number. Somewhere along the way the value is rounded, so the number can only move in fixed steps. This project asks:
 
-> When an Arduino Uno reads an analogue temperature sensor, how much does the rounding inside its converter limit the reading, and how much of that can be recovered by adding a small, known amount of noise (dither) and averaging many readings?
+> When an Arduino Uno reads an analog temperature sensor, how much does the rounding inside its converter limit the reading, and how much of that can be recovered by adding a small, known amount of noise (dither) and averaging many readings?
 
 The project has five objectives:
 
 1. **A working thermometer design.** Firmware for an Arduino Uno that reads a DS18B20 digital sensor once a second and shows the temperature on a small LCD screen and over USB.
-2. **Measure the rounding problem, in a model.** Model the alternative analogue design, an NTC thermistor read by the Uno's own converter, and express the rounding error in degrees Celsius.
+2. **Measure the rounding problem, in a model.** Model the alternative analog design, an NTC thermistor read by the Uno's own converter, and express the rounding error in degrees Celsius.
 3. **Show what dither does, and what it costs.** Model dither and averaging, and compare the temperature estimate with and without it.
 4. **Check the idea at chip level.** Write the key routines in AVR Assembly, the processor's own instruction language, and run them on a simulated processor against the C++ models.
 5. **Make every result reproducible.** Every number in this README comes from a program in the repository, and automated checks rerun them.
@@ -37,7 +37,7 @@ The name *Dithered IV* refers to the dithered input-voltage (IV) transfer charac
 
 | Term | Meaning |
 |---|---|
-| ADC | Analogue-to-digital converter. Turns a voltage into a whole number (a code). The Uno's ADC has 10 bits, so codes 0 to 1023. |
+| ADC | Analog-to-digital converter. Turns a voltage into a whole number (a code). The Uno's ADC has 10 bits, so codes 0 to 1023. |
 | LSB | Least significant bit: one step of the ADC, 5 V / 1024 = 4.883 mV here. |
 | Quantisation | Rounding a continuous value to the nearest available step. |
 | Dither | A small noise signal of known size and shape added before quantisation. |
@@ -101,9 +101,9 @@ All results below are modelled, simulated or host-tested. None is a physical mea
 
 The next two sections show where the temperature result comes from, first in degrees Celsius and then in ADC steps.
 
-## Why dithering matters for a temperature reading (modeled, NTC path only)
+## Why dithering matters for a temperature reading (modelled, NTC path only)
 
-Everything in this section is modeled (`sim_dither_temperature`), not measured. It applies to the NTC thermistor path, which is a simulation and an assembly exercise. The DS18B20 firmware does not use the Uno ADC.
+Everything in this section is modelled (`sim_dither_temperature`), not measured. It applies to the NTC thermistor path, which is a simulation and an assembly exercise. The DS18B20 firmware does not use the Uno ADC.
 
 The chain, from the room to the number on the display:
 
@@ -114,7 +114,7 @@ temperature --> NTC resistance --> voltage at A0 --> ADC code (0..1023) --> temp
                                        one code = a fixed step of voltage, but a step of 0.09 to 1 °C
 ```
 
-The ADC only reports whole codes. Every voltage within one 4.883 mV step gives the same code, so every temperature within that step gives the same estimate. The size of that step in °C depends on the temperature, because the thermistor is non-linear (modeled, beta 3950):
+The ADC only reports whole codes. Every voltage within one 4.883 mV step gives the same code, so every temperature within that step gives the same estimate. The size of that step in °C depends on the temperature, because the thermistor is non-linear (modelled, beta 3950):
 
 | True temperature | One ADC code is | Worst-case error without dither (half a code) |
 |---|---|---|
@@ -126,7 +126,7 @@ The ADC only reports whole codes. Every voltage within one 4.883 mV step gives t
 
 Averaging 64 readings does not help on its own. A steady input gives the same code every time, so the average is that code. Adding ±1 LSB of triangular dither makes the code flip between neighbouring values in proportion to where the voltage sits inside the step. The 64-sample average then tracks the true voltage, and the estimate tracks the true temperature.
 
-Worked example, true temperature 85.00 °C (modeled; the dithered value is one seeded run, seed 12345):
+Worked example, true temperature 85.00 °C (modelled; the dithered value is one seeded run, seed 12345):
 
 | Stage | Value |
 |---|---|
@@ -143,7 +143,7 @@ The graphs plot the estimated temperature against the true temperature, with the
 
 ![Estimated vs true temperature from 84 to 86 C: the undithered estimate is a staircase, the dithered 64-sample estimate follows the ideal line](test/plots/dither_temperature_estimate_hot.svg)
 
-*Modeled NTC (10 kΩ, beta 3950, 10 kΩ divider, 5 V reference, ideal 10-bit ADC). Red: one conversion, no dither. Green: average of 64 conversions with ±1 LSB triangular dither. Blue: the ideal line.*
+*Modelled NTC (10 kΩ, beta 3950, 10 kΩ divider, 5 V reference, ideal 10-bit ADC). Red: one conversion, no dither. Green: average of 64 conversions with ±1 LSB triangular dither. Blue: the ideal line.*
 
 Over the whole range the three lines would lie on top of each other at this scale, which is why the graphs zoom in. The error over one code step, across the temperature range:
 
@@ -158,7 +158,7 @@ Over the whole range the three lines would lie on top of each other at this scal
 The numbers above come from `test/plots/dither_temperature_range.csv` and are checked against it by `test/unit/test_docs.py`.
 
 What this shows and what it does not:
-- **Dither improves resolution, not accuracy.** It removes the quantization error of the ADC. It does not correct the thermistor tolerance, the beta value, the reference voltage or self-heating. A 1 % error in R25 shifts the estimate by about 0.2 °C near 25 °C (T²/B × 0.01), which is larger than the quantization error at 25 °C.
+- **Dither improves resolution, not accuracy.** It removes the quantisation error of the ADC. It does not correct the thermistor tolerance, the beta value, the reference voltage or self-heating. A 1 % error in R25 shifts the estimate by about 0.2 °C near 25 °C (T²/B × 0.01), which is larger than the quantisation error at 25 °C.
 - **The benefit grows with temperature.** The thermistor curve is flat at the hot end, so one code spans a wider range of temperature. At 20 °C dither lowers the rms error from 0.025 °C to 0.005 °C. At 100 °C it lowers it from 0.16 °C to 0.03 °C.
 - **Not on the chip yet.** The two assembly routines exist and are verified separately: `adc_oversample.S` returns the 64-sample sum, and `ntc_lookup.S` converts a whole ADC code. They are not chained, so the dithered reading is not converted to °C with its fractional part on the ATmega328P. This is outstanding (see `.kiro/specs/analog-sensing/tasks.md`).
 - The analog dither network (PWM and RC filter) has not been built, and the ADC model has no noise or nonlinearity. Real ADC noise may already act as some dither.
@@ -170,7 +170,7 @@ These plots model the Uno's 10-bit ADC. The DS18B20 build does not use that ADC,
 
 ![ADC transfer characteristic, zoom: no dither gives a staircase, dithered 64-sample average follows the ideal line](test/plots/dither_transfer.svg)
 
-*ADC input voltage vs output counts (modeled, N=64): the undithered ADC is a staircase, the dithered average follows the ideal line.*
+*ADC input voltage vs output counts (modelled, N=64): the undithered ADC is a staircase, the dithered average follows the ideal line.*
 
 ![Averaged error in LSB vs input voltage, no dither and dither overlaid](test/plots/dither_compare.svg)
 
@@ -179,7 +179,7 @@ These plots model the Uno's 10-bit ADC. The DS18B20 build does not use that ADC,
 ### Interpretation
 - Without dither the ADC is a staircase. A steady input gives the same code on every sample, so averaging 64 samples returns the same staircase. The error is a sawtooth that reaches 0.5 LSB (2.44 mV) and has 0.289 LSB rms, however many samples are averaged. That is the 1/√12 LSB of a uniformly distributed rounding error [2].
 - With dither, noise of a known size moves the input across code boundaries [3]. The code then flips between neighbouring values in proportion to where the input sits between the steps, and the 64-sample average follows the true input. The error drops to 0.060 LSB rms and 0.21 LSB max (0.29 mV rms), about 4.8 times lower in rms.
-- On a TMP36 that is 0.14 °C rms without dither and 0.03 °C rms with it. The remaining error is random noise from the dither itself. Per sample, the quantizer error (0.289 LSB rms) and the dither (0.408 LSB rms) add to 0.5 LSB rms, and averaging 64 samples divides that by √64 = 8, which gives 0.0625 LSB. This matches the simulated 0.060 to 0.062.
+- On a TMP36 that is 0.14 °C rms without dither and 0.03 °C rms with it. The remaining error is random noise from the dither itself. Per sample, the quantiser error (0.289 LSB rms) and the dither (0.408 LSB rms) add to 0.5 LSB rms, and averaging 64 samples divides that by √64 = 8, which gives 0.0625 LSB. This matches the simulated 0.060 to 0.062.
 - Dither improves resolution and linearity (the staircase goes away). It does not improve accuracy. Gain, offset, reference error and the sensor's own tolerance are unchanged and are usually larger than 0.1 °C.
 
 ### Pros and cons of the dither settings used here (±1 LSB triangular, N = 64)
@@ -195,7 +195,7 @@ Cons:
 - Residual error falls only as 1/√N. Halving it needs 4 times as many samples.
 - Near 0 V and 5 V the ADC clamps at codes 0 and 1023, which biases the dithered average. The full-range statistics skip the outer 50 mV.
 - Needs a dither source in hardware, which this project has not built (see "Dither details"). A PWM pin with an RC filter is not truly random and not exactly triangular.
-- The simulation uses an ideal quantizer and does not model real Uno ADC noise, nonlinearity or reference drift. Real ADC noise may already act as some natural dither, so the undithered case may look better on hardware than modeled here.
+- The simulation uses an ideal quantiser and does not model real Uno ADC noise, nonlinearity or reference drift. Real ADC noise may already act as some natural dither, so the undithered case may look better on hardware than modelled here.
 
 Both plots are regenerated by the commands in "Commands: what to run to generate or regenerate what" (`sim_dither` in `test/simulations/`, then `python3 make_svg.py` in `test/plotting-tools/`).
 
@@ -222,7 +222,7 @@ This project has two temperature paths. They do not share hardware or firmware.
 
 | | DS18B20 (the build) | NTC thermistor (simulation only) |
 |---|---|---|
-| Status | Implemented in `src/main.cpp`. Host-tested, not yet wired or run on a board | Modeled in `test/simulations/sim_analog.cpp`. Not built, no firmware |
+| Status | Implemented in `src/main.cpp`. Host-tested, not yet wired or run on a board | Modelled in `test/simulations/sim_analog.cpp`. Not built, no firmware |
 | Sensor type | Digital temperature sensor | Analog resistor whose resistance depends on temperature |
 | Where A/D conversion happens | Inside the DS18B20 (12-bit ADC) | In the Uno's 10-bit ADC on A0 |
 | What the Uno receives | A digital temperature value over 1-Wire on D2 | A voltage from a divider on A0 |
@@ -487,7 +487,7 @@ Peripherals and their sizes:
 | Timer0 | 8-bit counter, 2 compare registers | `millis()` |
 | Timer1 | 16-bit counter, 2 compare registers, 1 capture register | free (the assembly tick example uses it) |
 | Timer2 | 8-bit counter, 2 compare registers | free |
-| ADC | 10-bit result, 6 channels | not used (DS18B20 digitizes itself) |
+| ADC | 10-bit result, 6 channels | not used (DS18B20 digitises itself) |
 | TWI (I2C) | 8-bit data register, bit rate register | LCD |
 | USART0 | 8-bit data register, 12-bit baud rate register | `Serial` |
 | SPI | 8-bit data register | free |
@@ -652,8 +652,8 @@ To read the assembly the compiler made for the Arduino firmware, build it with `
 | Uno DAC | none | The Uno has no true DAC. `analogWrite()` gives 8-bit PWM (0-255) on pins 3, 5, 6, 9, 10, 11. An RC low-pass filter turns it into an approximate analog voltage. |
 | DS18B20 internal ADC | 9 to 12 (configurable) | Steps of 0.5, 0.25, 0.125, 0.0625 °C. Conversion takes up to 93.75, 187.5, 375, 750 ms [5]. The firmware sets 12 bits (`SENSOR_RESOLUTION = 12` in `src/main.cpp`). |
 
-- The current firmware does not use the Uno's ADC. The DS18B20 digitizes the temperature itself and sends it over 1-Wire.
-- The Uno ADC matters only if you add an analog sensor (TMP36, LM35, NTC thermistor), modeled in `test/simulations/sim_analog.cpp`. For TMP36 and LM35 one count is about 0.49 °C.
+- The current firmware does not use the Uno's ADC. The DS18B20 digitises the temperature itself and sends it over 1-Wire.
+- The Uno ADC matters only if you add an analog sensor (TMP36, LM35, NTC thermistor), modelled in `test/simulations/sim_analog.cpp`. For TMP36 and LM35 one count is about 0.49 °C.
 - A4 and A5 carry I2C (SDA/SCL) here, so A0-A3 stay free for analog sensors.
 
 ### Where does the power come from? Is mains AC involved?
@@ -664,7 +664,7 @@ The ultimate energy source is mains AC (the wall outlet). The step-down and rect
 - The adapter (transformer or switch-mode supply) outputs 5 V DC over USB, or 7-12 V DC on the barrel jack, where the Uno's onboard regulator makes 5 V. The supply simulations model the adapter output as a 5 V source with about 1 ohm series resistance (cable/polyfuse) and 10 uH.
 - The circuit itself (Uno, DS18B20, LCD) runs entirely on low-voltage DC. It is never wired directly to mains. Mains reaches it only through the adapter.
 - The ADC is not in the power path. An ADC converts sensor signal voltages, not supply power, so no step-down is needed "before the ADC" for this build.
-- In this build the temperature is digitized inside the DS18B20 (internal 12-bit ADC) and sent over 1-Wire to D2. The Uno's 10-bit ADC is not used. The LCD backpack is digital only. There is no DAC.
+- In this build the temperature is digitised inside the DS18B20 (internal 12-bit ADC) and sent over 1-Wire to D2. The Uno's 10-bit ADC is not used. The LCD backpack is digital only. There is no DAC.
 - The Uno ADC is used only for the optional analog sensors (TMP36, LM35, NTC divider) in `test/simulations/sim_analog.cpp`.
 - Measuring mains is a different use case, and there a step-down/isolation stage does sit before the ADC: a voltage transformer module (e.g. ZMPT101B) or a current transformer clamp, with a burden resistor, a DC bias to mid-rail (about 2.5 V), and an anti-alias filter.
 - **Warning:** never connect mains directly to the Uno or this circuit. Mains work needs certified isolated modules and proper safety care.
@@ -690,9 +690,9 @@ Nothing in this path has been built, wired or calibrated. It consists of:
 
 **How the C++ references, the Assembly and simavr relate.** The NTC lookup and the dithered reading each have a C++ reference that computes the same integer result bit for bit. A harness written in C++ loads the assembled program into simavr [1], sets the input registers, runs the simulated ATmega328P until it reaches a stop address, and compares the result with the reference. The Timer1 tick has no bit-exact reference: its harness checks the interrupt spacing in clock cycles and compares the polling and interrupt timing with the C++ sampling and timer models. It also checks the avr-gcc calling convention [12] and counts clock cycles.
 
-What simavr validates: the instruction semantics, the cycle counts, and the behaviour of the timers and interrupts as simavr implements them. What it does not validate: anything analogue. simavr has no circuit model, and its ADC converts whole millivolts with `mV * 1023 / vref`, truncated. So the harness plays the analogue circuit and injects the ADC codes that the project's own model computes. simavr is a simulator: agreement with it is not evidence about a real chip.
+What simavr validates: the instruction semantics, the cycle counts, and the behaviour of the timers and interrupts as simavr implements them. What it does not validate: anything analog. simavr has no circuit model, and its ADC converts whole millivolts with `mV * 1023 / vref`, truncated. So the harness plays the analog circuit and injects the ADC codes that the project's own model computes. simavr is a simulator: agreement with it is not evidence about a real chip.
 
-## Optional analog path: NTC thermistor (modeled, not built)
+## Optional analog path: NTC thermistor (modelled, not built)
 This is not what the firmware does. It describes what an NTC thermistor build would do, using the model in `test/simulations/sim_analog.cpp`.
 
 Signal chain:
@@ -709,7 +709,7 @@ Signal chain:
 The microcontroller measures voltage, not current. The current is not sensed. It follows from the resistances and sets the voltage.
 
 ### NTC calibration curve (current and voltage to temperature)
-Modeled values, 10 kΩ NTC (B = 3950), 10 kΩ fixed, 5 V, 10-bit ADC:
+Modelled values, 10 kΩ NTC (B = 3950), 10 kΩ fixed, 5 V, 10-bit ADC:
 
 | T (°C) | R_ntc (Ω) | I (µA) | V at A0 (V) | ADC counts | Recovered T (°C) |
 |---|---|---|---|---|---|
@@ -726,16 +726,16 @@ Modeled values, 10 kΩ NTC (B = 3950), 10 kΩ fixed, 5 V, 10-bit ADC:
 
 ![NTC calibration curve: temperature vs voltage at A0](test/plots/ntc_calibration.svg)
 
-- The curve is nonlinear. The slope is about 0.047 V/°C near 0 °C and about 0.037 V/°C near 50 °C in this divider, so one count is about 0.10 °C at 0 °C and 0.13 °C at 50 °C. The quantization error stays within about 0.06 °C from -10 to 50 °C.
+- The curve is nonlinear. The slope is about 0.047 V/°C near 0 °C and about 0.037 V/°C near 50 °C in this divider, so one count is about 0.10 °C at 0 °C and 0.13 °C at 50 °C. The quantisation error stays within about 0.06 °C from -10 to 50 °C.
 - The curve comes from the beta model, not from measurements. A real part differs by its tolerance. For a real build, calibrate against a reference thermometer (for example the DS18B20) at two or more temperatures and fit R25 and B, or use the Steinhart-Hart equation with three points [13].
 - Current is about 73-368 µA over this range, so the power in the NTC (I² × R) is about 0.3-0.6 mW, which heats a small bead measurably. The model ignores this here. The coupled model estimates it separately.
 - Regenerate: `./sim_analog` (in `test/simulations/`) writes `test/plots/analog.csv` (columns `ntc_R_ohm`, `ntc_I_uA`, `ntc_V`, `ntc_cnt`, `ntc_T_rec_C`), then `python3 make_svg.py` (in `test/plotting-tools/`).
 
 ## Further modelled results and plots
-The simulations also write CSV data to `test/plots/`, and the plots are built from it. All values are modeled, not measured. Commands are in the section above.
+The simulations also write CSV data to `test/plots/`, and the plots are built from it. All values are modelled, not measured. Commands are in the section above.
 
 - Open the `.svg` files in a browser. Plots: `analog_voltage`, `analog_counts`, `analog_error` (TMP36, LM35, NTC), `supply_current`, `supply_power`, `dither_transfer`, `dither_error`, `dither_compare` (no dither vs dither on one graph: averaged error in LSB against input voltage), `dither_temperature_estimate`, `dither_temperature_estimate_hot`, `dither_temperature_resolution` (described under "Why dithering matters for a temperature reading"), plus the transient, thermal and coupled plots listed in the command table (described under "Transient, thermal and coupled models"), and the timer and sampling plots (`timer_error`, `timer_reach`, `sampling_interval`, `sampling_drift`, `sampling_hist`, described under "Timer arithmetic and polling vs interrupt"), and the battery plots (`battery_life`, `battery_life_log`, described under "Battery life with sleep (estimate)").
-- Dither sim: "IV characteristic" is read as the ADC input-voltage to output-code transfer characteristic. It compares (a) single sample, (b) 64-sample average without dither (identical staircase), (c) 64-sample average with triangular dither of +-1 LSB (seeded PRNG). Only the dither is modeled (the ADC is an ideal quantizer with no noise); real Uno ADC noise and a real dither source (e.g. a PWM pin with an RC filter) were not measured.
+- Dither sim: "IV characteristic" is read as the ADC input-voltage to output-code transfer characteristic. It compares (a) single sample, (b) 64-sample average without dither (identical staircase), (c) 64-sample average with triangular dither of +-1 LSB (seeded PRNG). Only the dither is modelled (the ADC is an ideal quantiser with no noise); real Uno ADC noise and a real dither source (e.g. a PWM pin with an RC filter) were not measured.
 - `test/plotting-tools/plots.gp` draws the same plots as PNG. It was written without gnuplot available, so it has not been run. The SVG files were checked to be well-formed XML.
 - The terminal tables are unchanged (analog table still uses 10 C steps).
 
@@ -778,7 +778,7 @@ Two host-side models. Both are models, not measurements. They do not prove regis
 - The interrupt intervals have a larger spread (sd 3.3 ms against 2.4 ms) because each reading's latency is independent and the interval is the difference of two latencies. The gain is the absence of drift, not smaller jitter.
 - Plots: `sampling_interval` (interval against sample index, both methods), `sampling_hist` (0.5 ms bins), `sampling_drift` (cumulative drift against sample index).
 - Assembly check: `test/assembly/timer_tick.S` runs both methods on a simulated ATmega328P with a busy loop whose pass time is random, 0.5 to 9.9 ms (an LFSR with a fixed seed). Polling uses a `millis()` kept the way the Arduino core does it (Timer0 overflow every 1.024 ms plus a fractional correction). Over 60 intervals, polling gave a mean interval of 1002.89 ms and sd 2.43 ms, and fell behind by 173.4 ms (predicted 169.2 ms from the formula above). The C++ model run with the same pass times gave 1002.69 ms and sd 2.50 ms. The interrupt method gave a mean of 999.98 ms and sd 3.18 ms, with drift within 7.6 ms, less than one pass. The mean wait from interrupt to reading was 3.44 ms (formula: 3.32 ms). So the model's assumption that `millis()` behaves like a whole-millisecond clock holds in this simulation.
-- Limits: real loop() times depend on the code path (LCD writes only happen on a read pass) and on the I2C clock, the crystal error is not modeled, and the Timer1 ISR, TCCR1B/OCR1A setup and sleep code are not in the firmware. They exist only in the assembly check, which is a simulation too, with an assumed pass-time distribution.
+- Limits: real loop() times depend on the code path (LCD writes only happen on a read pass) and on the I2C clock, the crystal error is not modelled, and the Timer1 ISR, TCCR1B/OCR1A setup and sleep code are not in the firmware. They exist only in the assembly check, which is a simulation too, with an assumed pass-time distribution.
 
 ### Battery life with sleep (estimate)
 `sim_battery` estimates battery life for a device that is awake for part of each second and asleep the rest. These are estimates from assumed currents, not measurements. **The firmware does not sleep yet.** `src/main.cpp` is unchanged and polls `millis()`. The Timer1 tick and idle sleep in `test/assembly/timer_tick.S` are test programs for the simulator, not part of the firmware. This only shows what sleeping could give.
@@ -790,7 +790,7 @@ Two host-side models. Both are models, not measurements. They do not prove regis
 - Baseline check (f = 1, no sleep): Uno board 46.5 mA with the backlight off gives 43.0 h, and 66.5 mA with the backlight on gives 30.1 h. The bare chip without sleep would draw 11.5 mA (173.9 h) and 31.5 mA (63.5 h).
 - Results at f = 0.10 (100 ms awake per second): Uno board 33.0 mA (60.6 h) backlight off, 53.0 mA (37.7 h) on. Bare chip 2.51 mA (798 h, 33 days) off, 22.5 mA (88.9 h) on. On the Uno board sleeping gives about 40 % more life at best (63 h at f = 0.01); the bare chip with the backlight off gives up to about 1245 h. The backlight costs the most once the chip sleeps: with it on, the bare chip is limited by the 20 mA backlight to under 93 h.
 - Plots: `battery_life` (hours against awake fraction, four lines: Uno or bare chip, backlight off or on) and `battery_life_log` (same data as log10 hours, so the Uno lines and the bare chip lines are both readable).
-- Limits: constant currents with no ramp, no wake-up time or sleep-entry cost, no battery voltage droop, derating or self-discharge, no regulator efficiency (a battery on 5 V directly is assumed), LCD kept on in every case, and a DS18B20 conversion takes up to 750 ms (the MCU would have to sleep while it converts, which is not modeled). The 30 mA, 10 mA and 6 uA values are guesses and the results scale directly with them.
+- Limits: constant currents with no ramp, no wake-up time or sleep-entry cost, no battery voltage droop, derating or self-discharge, no regulator efficiency (a battery on 5 V directly is assumed), LCD kept on in every case, and a DS18B20 conversion takes up to 750 ms (the MCU would have to sleep while it converts, which is not modelled). The 30 mA, 10 mA and 6 uA values are guesses and the results scale directly with them.
 
 ### Dither details
 Dither signal as simulated:
@@ -802,20 +802,20 @@ Dither signal as simulated:
 | Peak-to-peak | 2 LSB = 9.77 mV |
 | RMS | 0.408 LSB = 1.99 mV |
 | Built from | Sum of two independent uniform sources, each ±0.5 LSB (±2.44 mV) |
-| Time behavior | A new independent value for every sample, so it is white (uncorrelated between samples) |
+| Time behaviour | A new independent value for every sample, so it is white (uncorrelated between samples) |
 | Frequency content | None to set. It is a per-sample random number, not a waveform |
-| Where it enters | Added to the input voltage immediately before the quantizer |
+| Where it enters | Added to the input voltage immediately before the quantiser |
 | Generator | C++ `std::mt19937`, seed 12345 (reproducible runs) |
 | Averaging | N = 64 samples per reading, plain mean of the integer codes |
 
 - Type: triangular-PDF (TPDF) dither, +-1 LSB peak (2 LSB peak-to-peak), 0.408 LSB rms. Each dither value is the sum of two independent uniform random values, each within +-0.5 LSB.
 - Generation: C++ `std::mt19937` with fixed seed 12345, so every run gives the same numbers.
-- Where it is added: to the analog input voltage, before the ideal 10-bit quantizer (5 V reference, 1 LSB = 4.883 mV). A new dither value is drawn for every sample, then N = 64 samples are averaged.
-- Why it works: without dither, a steady input produces the same code every time, so averaging 64 samples gives the same staircase and the quantization error (up to 0.5 LSB) stays. Dither makes the code toggle between neighbouring values in proportion to where the input sits between steps, so the average tracks the input with sub-LSB resolution. TPDF dither also makes the error power independent of the input level.
+- Where it is added: to the analog input voltage, before the ideal 10-bit quantiser (5 V reference, 1 LSB = 4.883 mV). A new dither value is drawn for every sample, then N = 64 samples are averaged.
+- Why it works: without dither, a steady input produces the same code every time, so averaging 64 samples gives the same staircase and the quantisation error (up to 0.5 LSB) stays. Dither makes the code toggle between neighbouring values in proportion to where the input sits between steps, so the average tracks the input with sub-LSB resolution. TPDF dither also makes the error power independent of the input level.
 - Result (zoom sweep): RMS error 0.2886 LSB without dither (single or averaged) and 0.0598 LSB with dither averaged. Max error 0.5000 vs 0.2062 LSB.
 - Trade-offs: see "Pros and cons of the dither settings used here" above.
-- Assembly check: the dither was also written as an AVR assembly program (an LFSR driving the Timer0 PWM duty) and run on a simulated ATmega328P in simavr. Over the same 8 LSB sweep it gave 0.2886 LSB rms without dither and 0.0651 LSB rms (max 0.238) with it, against 0.0598 (max 0.206) for the C++ model above. Both dithered values are within random variation of the theoretical 0.0625. The dither it produces has 0.408 LSB rms and a triangular shape. One reading takes 6.75 ms of simulated time without dither and 7.27 ms with it. The analog dither path itself is still only modeled. See [test/assembly/README.md](test/assembly/README.md).
-- Modeled, not measured: the dither source and ADC are simulated. In hardware you could drive a PWM pin (or a noise source) through an RC low-pass filter and sum it into the sensor node through a resistor. A PWM-plus-RC source is not truly random and its amplitude would need to be set and checked on the bench.
+- Assembly check: the dither was also written as an AVR assembly program (an LFSR driving the Timer0 PWM duty) and run on a simulated ATmega328P in simavr. Over the same 8 LSB sweep it gave 0.2886 LSB rms without dither and 0.0651 LSB rms (max 0.238) with it, against 0.0598 (max 0.206) for the C++ model above. Both dithered values are within random variation of the theoretical 0.0625. The dither it produces has 0.408 LSB rms and a triangular shape. One reading takes 6.75 ms of simulated time without dither and 7.27 ms with it. The analog dither path itself is still only modelled. See [test/assembly/README.md](test/assembly/README.md).
+- Modelled, not measured: the dither source and ADC are simulated. In hardware you could drive a PWM pin (or a noise source) through an RC low-pass filter and sum it into the sensor node through a resistor. A PWM-plus-RC source is not truly random and its amplitude would need to be set and checked on the bench.
 
 ## Technical methodology and assumptions
 
@@ -1032,7 +1032,7 @@ To change a dev tool version, edit the `dev` group in `pyproject.toml`, run `uv 
 
 | Header | Contents | Used by |
 |---|---|---|
-| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled` |
+| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantisation, triangular dither | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled` |
 | `supply_model.h` | Assumed board currents, source and pull-up values, total rail current | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply` |
 | `models.h` | Series RLC supply rail and thermal RC chain (RK4) | `sim_transient_supply`, `sim_thermal`, `sim_coupled` |
 | `timer_model.h` | AVR timer compare-value search | `sim_timer` |
@@ -1120,7 +1120,7 @@ What to rerun after a change:
 | `analog_models.h` | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled`, then `make_svg.py` |
 | `supply_model.h` | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply`, then `make_svg.py` |
 | `timer_model.h`, `battery_model.h` or `sampling_model.h` | `sim_timer`, `sim_battery` or `sim_sampling` respectively, then `make_svg.py` |
-| `make_svg.py` (plot styling, titles, colors) | `make_svg.py` only |
+| `make_svg.py` (plot styling, titles, colours) | `make_svg.py` only |
 | `plots.gp` | `gnuplot plots.gp` only |
 | `src/main.cpp` or `test/mock/*` | `sim` (the three plot sims do not use `main.cpp`, so the CSVs and SVGs stay the same) |
 
@@ -1146,7 +1146,7 @@ These commands apply to the DS18B20 firmware only (`src/main.cpp` and `src/tempe
 
 **Physical hardware.**
 - The firmware has not been built with PlatformIO, uploaded, or run on a board. No reading from a real DS18B20 has been taken. The ±0.5 °C accuracy quoted is the datasheet value [5].
-- The NTC circuit, the dither network and the analogue front end have not been built. No thermistor has been calibrated against a reference thermometer.
+- The NTC circuit, the dither network and the analog front end have not been built. No thermistor has been calibrated against a reference thermometer.
 
 **Models.**
 - The ADC model is ideal. A real ATmega328P ADC has offset, gain error, nonlinearity and noise [9]. Its noise may already act as some dither, so a real undithered reading may look better than modelled, and the dithered result may differ.
@@ -1175,14 +1175,14 @@ In rough order of value, from the open tasks in `.kiro/specs/`:
 
 1. **Run the real build.** Install PlatformIO, run `pio run`, upload, and compare the LCD and serial readings with a reference thermometer.
 2. **Chain the Assembly routines.** Convert the 64-sample dithered sum to °C on the chip by interpolating the NTC table with the 6 fractional bits, with a bit-exact C++ reference and a simavr harness.
-3. **Build and measure the analogue path.** Wire an NTC divider on A0, build a dither network on a timer that does not conflict with `millis()`, set its amplitude on the bench, and measure the error with and without dither.
+3. **Build and measure the analog path.** Wire an NTC divider on A0, build a dither network on a timer that does not conflict with `millis()`, set its amplitude on the bench, and measure the error with and without dither.
 4. **Characterise the real ADC.** Measure the code transitions, noise and offset of the Uno's converter and compare them with the ideal model.
 5. **Calibrate a thermistor.** Write a fitting tool for R25 and B, or Steinhart–Hart coefficients [13], and apply it to measured points.
 6. **Low power.** Add the Timer1 tick and sleep to the firmware, then measure the current against `sim_battery`.
 
 ## Summary
 
-Dithered IV pairs a host-tested DS18B20 thermometer firmware for the Arduino Uno with a modelled study of why the Uno's own 10-bit ADC limits an analogue temperature reading. The models show that one ADC step is 0.09 °C near room temperature and more than 0.5 °C at 100 °C. Triangular dither of ±1 LSB with 64-sample averaging cuts the RMS quantisation error four to five times across -10 to 120 °C. The same dithered reading, written in AVR Assembly, behaves as the C++ model predicts on a simulated ATmega328P. Every number is reproducible and checked by `make test`. The work that remains is physical: building the board, the analogue front end and the dither source, and measuring them.
+Dithered IV pairs a host-tested DS18B20 thermometer firmware for the Arduino Uno with a modelled study of why the Uno's own 10-bit ADC limits an analog temperature reading. The models show that one ADC step is 0.09 °C near room temperature and more than 0.5 °C at 100 °C. Triangular dither of ±1 LSB with 64-sample averaging cuts the RMS quantisation error four to five times across -10 to 120 °C. The same dithered reading, written in AVR Assembly, behaves as the C++ model predicts on a simulated ATmega328P. Every number is reproducible and checked by `make test`. The work that remains is physical: building the board, the analog front end and the dither source, and measuring them.
 
 ## References
 
@@ -1222,5 +1222,5 @@ IEEE style, numbered in order of first citation. URLs were checked on 2026-12-03
 
 [17] Arduino, "ArduinoCore-avr: cores/arduino/wiring.c," GitHub repository. Accessed: Dec. 3, 2026. [Online]. Available: https://github.com/arduino/ArduinoCore-avr/blob/master/cores/arduino/wiring.c
 
-## License
+## Licence
 MIT. See `LICENSE`.

@@ -51,10 +51,10 @@ Loaded when working on the firmware, the assembly programs or the PlatformIO con
 - The LCD is 16 columns by 2 rows behind a PCF8574 backpack at I2C address 0x27 (0x3F on some boards). A line longer than 16 characters is cut. The longest reading line, `125.0 C  257.0 F`, is exactly 16.
 
 ## Power
-Assumed (not measured): Uno board 45 mA, LCD logic 1.5 mA, backlight 20 mA, DS18B20 1 mA while converting, 4.7 kΩ pull-up. Total about 46.5 mA, or 66.5 mA with the backlight. USB source modeled as 5 V behind about 1 Ω.
+Assumed (not measured): Uno board 45 mA, LCD logic 1.5 mA, backlight 20 mA, DS18B20 1 mA while converting, 4.7 kΩ pull-up. Total about 46.5 mA, or 66.5 mA with the backlight. USB source modelled as 5 V behind about 1 Ω.
 
 ## Rules that follow
 1. Do not change the firmware's pins, I2C address or 12-bit resolution without updating `README.md`, the mocks and the tests.
 2. Anything that needs more than a few hundred bytes of RAM needs a justification.
-3. A cycle-count or timing claim must be backed by a harness run or labeled as a datasheet value.
+3. A cycle-count or timing claim must be backed by a harness run or labelled as a datasheet value.
 4. The assembly programs in `test/assembly/` are for the simulator. Do not describe them as ready to flash.

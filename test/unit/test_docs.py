@@ -304,7 +304,7 @@ class TestDitherTemperatureSection(unittest.TestCase):
                 self.assertLess(float(r["max_dither_C"]), float(r["max_nodither_C"]) * 0.6 + 1e-9, msg=r["T_C"])
 
     def test_the_limits_are_stated(self):
-        for phrase in ("modeled", "not measured", "resolution, not accuracy", "Not on the chip yet"):
+        for phrase in ("modelled", "not measured", "resolution, not accuracy", "Not on the chip yet"):
             self.assertIn(phrase, self.section)
 
 

@@ -1,4 +1,4 @@
-// Modeled 5 V rail transients: (A) power-up inrush / ringing, (B) load step vs decoupling capacitor.
+// Modelled 5 V rail transients: (A) power-up inrush / ringing, (B) load step vs decoupling capacitor.
 // Series RLC (source R + L, bulk C with ESR) solved with fixed-step RK4. Estimates, not measurements.
 // Build: g++ -std=c++17 -Wall -o sim_transient_supply sim_transient_supply.cpp && ./sim_transient_supply
 #include "models.h"
@@ -14,7 +14,7 @@ const double V_ENABLE =
 int main() {
   Rail rail;
   std::filesystem::create_directories("../plots");
-  printf("MODELED ESTIMATES, not measurements. RK4 fixed step.\nAssumed values:\n");
+  printf("MODELLED ESTIMATES, not measurements. RK4 fixed step.\nAssumed values:\n");
   printf("  Source %.2f V, series R %.2f ohm (cable 0.25 + polyfuse 0.75), series L %.1f uH\n", rail.Vs, rail.R,
          rail.L * 1e6);
   printf(

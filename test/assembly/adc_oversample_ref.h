@@ -34,7 +34,7 @@ class Lfsr {
   uint16_t state_;
 };
 
-// OCR0A value for one dithered sample: the sum of two uniform values, each spanning 1 LSB, centered on 128.
+// OCR0A value for one dithered sample: the sum of two uniform values, each spanning 1 LSB, centred on 128.
 //   OCR0A = 129 + (b1 - 64) + (b2 - 64) = b1 + b2 + 1, in 1..255, mean 128, triangular distribution.
 inline uint8_t ditherOcr(Lfsr &lfsr) {
   const unsigned b1 = lfsr.next7();

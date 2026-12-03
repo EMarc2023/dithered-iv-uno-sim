@@ -56,7 +56,7 @@ Measured and consistent with the datasheet: the cycle count of 34 instruction ki
 - The analysis code tolerates a run that produced no events (a broken program produces a failure message, not a crash).
 
 ## Testing strategy
-The harnesses are the tests. Each was also run against deliberately broken versions of its program. Count: 27 breaks (7 NTC, 10 dither, 8 timer, 2 cycles); every break was reported except one that does not change behavior (reading `ADCH` before `ADCL` in single-conversion polling). The runs were manual. Automating them is an open task (`.kiro/specs/verification-and-tooling/tasks.md`).
+The harnesses are the tests. Each was also run against deliberately broken versions of its program. Count: 27 breaks (7 NTC, 10 dither, 8 timer, 2 cycles); every break was reported except one that does not change behaviour (reading `ADCH` before `ADCL` in single-conversion polling). The runs were manual. Automating them is an open task (`.kiro/specs/verification-and-tooling/tasks.md`).
 
 ## Limitations
 - Simulator only. No board, no logic analyser, no `avrdude` run.

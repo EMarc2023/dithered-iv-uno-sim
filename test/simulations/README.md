@@ -1,6 +1,6 @@
 # Simulations
 
-Host-side C++ simulations for the heat sensor project. They run on your computer, not on the Uno. Every number they produce is a modeled estimate built from assumed values, not a measurement. Each program prints the assumptions it uses at the top of its output.
+Host-side C++ simulations for the heat sensor project. They run on your computer, not on the Uno. Every number they produce is a modelled estimate built from assumed values, not a measurement. Each program prints the assumptions it uses at the top of its output.
 
 Most simulations write CSV data to `../plots/` (that is `test/plots/`). The plotting tools in `../plotting-tools/` turn those CSVs into figures. See the top-level `README.md` for the project, the wiring and the interpretation of the results.
 
@@ -25,7 +25,7 @@ From the repository root, `make test-sims` builds and runs all of them (except `
 | File | What it models | Writes to `../plots/` |
 |---|---|---|
 | `sim.cpp` | The real firmware `src/main.cpp`, unmodified, against mock hardware (`../mock/`) and a fake clock. Prints one table of LCD and serial output for several sensor values. | nothing |
-| `sim_analog.cpp` | TMP36, LM35 and a 10 kΩ NTC divider read by the Uno's 10-bit ADC: voltage, counts, recovered temperature, quantization error, NTC current. | `analog.csv` |
+| `sim_analog.cpp` | TMP36, LM35 and a 10 kΩ NTC divider read by the Uno's 10-bit ADC: voltage, counts, recovered temperature, quantisation error, NTC current. | `analog.csv` |
 | `sim_supply.cpp` | Static 5 V rail current, voltage drop and power for six load cases (backlight, DS18B20 conversion, bus low). | `supply.csv` |
 | `sim_dither.cpp` | The ADC transfer characteristic with and without ±1 LSB triangular dither, averaged over 64 samples. | `dither.csv` |
 | `sim_dither_temperature.cpp` | The NTC temperature estimate in °C with and without dither: a fine sweep around 25 °C and 85 °C, and the error over one ADC step from -10 to 120 °C. | `dither_temperature.csv`, `dither_temperature_hot.csv`, `dither_temperature_range.csv` |
@@ -42,7 +42,7 @@ The formulas used by more than one simulation live in headers, so each is define
 
 | Header | Contents | Used by |
 |---|---|---|
-| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantization, triangular dither | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled` |
+| `analog_models.h` | Uno ADC, NTC divider, TMP36/LM35, DS18B20 quantisation, triangular dither | `sim_analog`, `sim_dither`, `sim_dither_temperature`, `sim_thermal`, `sim_coupled` |
 | `supply_model.h` | Assumed board currents, source and pull-up values, total rail current | `sim_supply`, `sim_battery`, `sim_coupled`, `sim_transient_supply` |
 | `models.h` | Series RLC supply rail and lumped thermal RC chain (RK4 integrator), assumed package values | `sim_transient_supply`, `sim_thermal`, `sim_coupled` |
 | `timer_model.h` | AVR timer compare-value search | `sim_timer` |

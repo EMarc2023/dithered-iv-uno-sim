@@ -3,7 +3,7 @@
 > **Retrospective document.** Written on 2026-12-03 from the existing code and tests. The firmware was not built from this spec; this spec describes what the firmware already does and what is still open. Each criterion carries one status: **[Implemented]**, **[Partially implemented]** or **[Planned]**, and cites evidence in the repository.
 
 ## Introduction
-The build reads a DS18B20 digital temperature sensor on an Arduino Uno once per second and shows the result in °C and °F on a 16x2 I2C LCD and on the serial port. The sensor digitizes the temperature itself (12-bit internal ADC), so the Uno's own ADC is not used. The firmware is `src/main.cpp`; its hardware-independent logic is `src/temperature.h`. It is tested on the host against mocks (`test/mock/`) with a fake clock. It has not been built with PlatformIO or run on a board in this environment.
+The build reads a DS18B20 digital temperature sensor on an Arduino Uno once per second and shows the result in °C and °F on a 16x2 I2C LCD and on the serial port. The sensor digitises the temperature itself (12-bit internal ADC), so the Uno's own ADC is not used. The firmware is `src/main.cpp`; its hardware-independent logic is `src/temperature.h`. It is tested on the host against mocks (`test/mock/`) with a fake clock. It has not been built with PlatformIO or run on a board in this environment.
 
 ## Glossary
 - **Reading:** the value `getTempCByIndex(0)` returns for the result of the previous conversion request.
@@ -56,7 +56,7 @@ The build reads a DS18B20 digital temperature sensor on an Arduino Uno once per 
 **User Story:** As a user, I want to see that the device is alive before the first reading, so that I know the display works.
 
 #### Acceptance Criteria
-4.1 WHEN the sketch starts, THE SYSTEM SHALL initialize the LCD, turn on the backlight, and show `Room temp sensor` and `Starting...`. **[Implemented]** Evidence: test `setup_shows_startup_banner`.
+4.1 WHEN the sketch starts, THE SYSTEM SHALL initialise the LCD, turn on the backlight, and show `Room temp sensor` and `Starting...`. **[Implemented]** Evidence: test `setup_shows_startup_banner`.
 
 ### Requirement 5: Testability without hardware
 **User Story:** As a developer, I want to test the firmware on a computer, so that changes can be checked quickly and in CI.

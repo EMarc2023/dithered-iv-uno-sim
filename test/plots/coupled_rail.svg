@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="sans-serif" font-size="12">
 <rect width="800" height="480" fill="white"/>
-<text x="400.0" y="22" text-anchor="middle" font-size="15">Coupled model: rail at each reading (modeled)</text>
+<text x="400.0" y="22" text-anchor="middle" font-size="15">Coupled model: rail at each reading (modelled)</text>
 <text x="360.0" y="468" text-anchor="middle">Time (s)</text>
 <text transform="translate(16,232.5) rotate(-90)" text-anchor="middle">Rail voltage (V)</text>
 <line x1="262.2" y1="40" x2="262.2" y2="425" stroke="#ddd"/><text x="262.2" y="441" text-anchor="middle">100</text>

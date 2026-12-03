@@ -46,7 +46,7 @@ Each entry gives the decision, why, what it costs, and where the evidence is (a 
 ## ADR-7: simavr is the simulator, and its ADC arithmetic is bypassed
 - **Decision:** the ADC harness works out the code with the project's model and feeds simavr the millivolt value that makes it return exactly that code.
 - **Why:** simavr takes whole millivolts and converts with `mV * 1023 / vref`, truncated, which matches neither the datasheet formula (1024) nor the project's rounding model. simavr therefore cannot validate the ADC rounding model, and the README says so.
-- **Cost:** ADC quantization is validated only in the C++ model.
+- **Cost:** ADC quantisation is validated only in the C++ model.
 - **Evidence:** `test/assembly/adc_harness.cpp` (header comment), `test/assembly/README.md` ("Limits to know about").
 
 ## ADR-8: Test programs stop on an address, not on `BREAK`

@@ -1,4 +1,4 @@
-// Shared analog models: Uno 10-bit ADC, NTC divider, TMP36/LM35, DS18B20 quantization, TPDF dither.
+// Shared analog models: Uno 10-bit ADC, NTC divider, TMP36/LM35, DS18B20 quantisation, TPDF dither.
 // Header-only so the simulations and the unit tests use the same formulas. Estimates, not measurements.
 #pragma once
 #include <algorithm>
